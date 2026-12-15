@@ -12,12 +12,6 @@ final class StarterUITests: AuditedUITestCase {
 
     private func tab(_ index: Int) -> XCUIElement { app.tabBars.buttons.element(boundBy: index) }
 
-    /// The audit reports the test-crash row's Dynamic Type as "partially unsupported" when its label wraps (French,
-    /// for one), yet at the largest size the whole label scales and wraps onto two lines with nothing cut.
-    override func isAllowed(_ finding: AuditFinding) -> Bool {
-        finding.kind == .dynamicType && finding.identifier == "settings.testCrash"
-    }
-
     func testAddingOpeningAndDeletingAnItem() throws {
         seed = "empty"
         launch(WalkConfiguration())
@@ -39,12 +33,38 @@ final class StarterUITests: AuditedUITestCase {
         launch(WalkConfiguration())
         tab(1).tap()
         app.buttons["settings.appearance"].tap()
-        app.buttons["Dark"].tap()
+        app.buttons["appearance.dark"].tap()
+        XCTAssertTrue(app.buttons["appearance.dark"].isSelected)
         app.terminate()
         app.launchArguments = ["-starterSeed", seed, "-starterDefaults", suite] + WalkConfiguration().launchArguments
         app.launch()
         tab(1).tap()
         XCTAssertTrue(app.buttons["settings.appearance"].label.contains("Dark"))
+    }
+
+    /// A language chosen in Settings changes every screen at once, Settings itself and the tab bar included, and
+    /// Arabic turns the layout right to left.
+    func testChoosingALanguageChangesTheAppAtOnce() throws {
+        launch(WalkConfiguration())
+        tab(1).tap()
+        app.buttons["settings.language"].tap()
+        app.buttons["languagePicker.fr"].tap()
+        XCTAssertTrue(app.buttons["languagePicker.fr"].isSelected)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["Réglages"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["settings.language"].label.contains("Langue"), app.buttons["settings.language"].label)
+        XCTAssertTrue(app.buttons["settings.language"].label.contains("Français"), app.buttons["settings.language"].label)
+        XCTAssertEqual(tab(0).label, "Éléments")
+        tab(0).tap()
+        XCTAssertTrue(app.navigationBars["Éléments"].waitForExistence(timeout: 5))
+        tab(1).tap()
+
+        app.buttons["settings.language"].tap()
+        app.buttons["languagePicker.ar"].tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["الإعدادات"].waitForExistence(timeout: 5))
+        let about = app.staticTexts["حول التطبيق"]
+        XCTAssertGreaterThan(about.frame.minX, app.frame.midX, "right to left, the About heading starts at the right")
     }
 
     func testAboutShowsVersionBuildAndStage() throws {
@@ -73,6 +93,12 @@ final class StarterUITests: AuditedUITestCase {
                     app.navigationBars.buttons.element(boundBy: 0).tap()
                     tab(1).tap()
                     try audit("settings")
+                    app.buttons["settings.appearance"].tap()
+                    try audit("appearance")
+                    app.navigationBars.buttons.element(boundBy: 0).tap()
+                    app.buttons["settings.language"].tap()
+                    try audit("language")
+                    app.navigationBars.buttons.element(boundBy: 0).tap()
                 }
                 screenshot("starter-\(seed)-\(configuration)")
                 app.terminate()

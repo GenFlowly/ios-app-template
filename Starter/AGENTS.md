@@ -20,8 +20,9 @@ markers belongs to the template or the component library, and their upgrades rew
 - A feature is a folder, `Features/<Feature>`, holding its screens and view model. Logic goes in the view model and
   plain types, never in views; views stay thin.
 - Swift 6 language mode, strict concurrency, iOS 18 minimum.
-- Build and test with `fastlane ios tests`: the unit and UI tests, coverage, then the translation and AGENTS.md
-  checks. Run it before finishing a change. One simulator: `fastlane ios tests device:"iPhone 17 Pro"`.
+- Build and test with `fastlane ios tests`: the unit and UI tests, the 85% coverage gate, then the translation and
+  AGENTS.md checks, as CI runs them. Run it before finishing a change. It uses the iPhone 18 Pro simulator; name
+  another with `device:"iPhone 17 Pro"`.
 - The template's shared code (its Swift package, fastlane lanes and workflows) comes by version, pinned in
   `.template-version`; the component library is pinned in the Xcode project. Never copy or edit them here: an app
   that needs something different asks the template or the library for a setting.
@@ -55,13 +56,14 @@ markers belongs to the template or the component library, and their upgrades rew
 <!-- template:testing:start -->
 ## Testing (from the iOS app template; a template upgrade rewrites this block)
 
-- The app target stays at 85% line coverage or more; CI fails below it. Never lower the threshold or add an
-  exclusion: add tests.
+- The app target stays at 85% line coverage or more; `fastlane ios tests` and CI fail below it. Never lower the
+  threshold or add an exclusion: add tests.
 - Logic gets unit tests (Swift Testing) in `<App>Tests`. Test view models and plain types, not view internals.
 - Every new screen joins the UI walk in `<App>UITests` (`AuditedUITestCase` from UITestKit). The walk audits it with
   Apple's accessibility audit in light, dark, the largest text size, each of the nine languages, and the
   bounded-string pseudolanguage. Fix what it finds; never set a finding aside without a comment saying why.
-- Give controls accessibility identifiers. The person's own content uses identifiers starting with `user.`.
+- Give controls accessibility identifiers. The person's own content uses identifiers starting with `user.`, on each
+  `Text` that shows it: one on the row around it doesn't reach the text.
 - Tests get their data from launch options and local fixtures, never from the network.
 - The unit tests include the theme check (`ThemeChecks.problems(for: .app)` must be empty).
 <!-- template:testing:end -->
@@ -86,10 +88,11 @@ appears and what it does: translate it now. Nothing translates later, and CI nev
 
 Only these nine. Never add another language, and never use a translation service, script or CI job.
 
-1. Every user-facing string goes through the String Catalog: `Text("…", comment: "…")`,
-   `String(localized: "…", comment: "…")` or `LocalizedStringResource("…", comment: "…")`. Never hardcoded text.
-   The person's own content (names, notes) is shown with `Text(verbatim:)` and an accessibility identifier that
-   starts with `user.`.
+1. Every user-facing string goes through the String Catalog: `Text("…", comment: "…")` in a view, and
+   `LocalizedStringResource("…", comment: "…").string(in: locale)` (`locale` from `@Environment(\.locale)`) for text
+   a component takes as a `String` and for `.navigationTitle`, so it follows the in-app language. Never hardcoded
+   text. The person's own content (names, notes) is shown with `Text(verbatim:)` and an accessibility identifier
+   that starts with `user.`.
 2. Every string has a comment, written as a literal: `[screen] Element. What it does. What each placeholder is.
    Any length limit.`, such as `[settings.about] Row label: the app's version number.`
 3. In the same change, give every language in the table a translation, marked translated. Changing the English
@@ -145,6 +148,11 @@ Look here before writing a view, and use a library component when one fits. When
 also has, propose it for the library instead of copying it. The app's own views follow the library's rules: a label on
 every control, tap targets of 44 × 44 points or more, text that grows with Dynamic Type, Reduce Motion respected, and
 another way to do anything a gesture does.
+
+Components take their text already localized, as a `String`, and so should `.navigationTitle`. Pass
+`LocalizedStringResource("…", comment: "…").string(in: locale)`, with `locale` from `@Environment(\.locale)`, so the
+text follows the in-app language choice at once, on screens under the one showing too. `String(localized:)` stays in
+the language the app launched in, and a `Text` title isn't redrawn on a screen that's covered.
 
 This list is generated from the components' doc comments (`scripts/components_block.py`).
 

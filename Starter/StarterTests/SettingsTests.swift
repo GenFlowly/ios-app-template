@@ -1,4 +1,5 @@
 import Foundation
+import LocalizationKit
 import SwiftUI
 import Testing
 @testable import Starter
@@ -6,6 +7,8 @@ import Testing
 @MainActor
 @Suite("Settings")
 struct SettingsTests {
+    static let english = Locale(identifier: "en_US")
+
     private func defaults() -> UserDefaults {
         let name = "starter-tests-\(UUID().uuidString)"
         return UserDefaults(suiteName: name)!
@@ -37,10 +40,10 @@ struct SettingsTests {
     @Test func aboutReadsVersionBuildAndStage() {
         let about = AboutInfo(infoDictionary: ["CFBundleShortVersionString": "1.4.2", "CFBundleVersion": "57", "AppStage": "development"])
         #expect(about == AboutInfo(infoDictionary: ["CFBundleShortVersionString": "1.4.2", "CFBundleVersion": "57", "AppStage": "development"]))
-        #expect([about.version, about.build, about.stageTitle] == ["1.4.2", "57", "Development"])
+        #expect([about.version, about.build, about.stageTitle(in: Self.english)] == ["1.4.2", "57", "Development"])
         #expect(about.stage == .development)
         let missing = AboutInfo(infoDictionary: [:])
-        #expect([missing.version, missing.build, missing.stageTitle] == ["–", "–", "–"])
+        #expect([missing.version, missing.build, missing.stageTitle(in: Self.english)] == ["–", "–", "–"])
     }
 
     @Test func theBuiltAppKnowsItsStage() {
@@ -49,11 +52,20 @@ struct SettingsTests {
 
     @Test func anUnknownStageShowsADash() {
         #expect(AboutInfo(infoDictionary: ["AppStage": "staging"]).stage == nil)
-        #expect(AboutInfo(infoDictionary: ["AppStage": "staging"]).stageTitle == "–")
+        #expect(AboutInfo(infoDictionary: ["AppStage": "staging"]).stageTitle(in: Self.english) == "–")
     }
 
     @Test func everyStageHasATranslatedTitle() {
         #expect(AppConfig.Stage.allCases.map { String(localized: $0.title) } == ["Local", "Development", "Production"])
+    }
+
+    /// Settings shows its titles in the in-app language, which can differ from the one the app launched in.
+    @Test func titlesFollowTheInAppLanguage() {
+        let french = Locale.inAppLanguage("fr", from: Self.english)
+        #expect(AppSettings.appearanceTitle.string(in: french) == "Apparence")
+        #expect(AppSettings.Appearance.dark.title.string(in: french) == "Sombre")
+        #expect(AboutInfo(infoDictionary: ["AppStage": "production"]).stageTitle(in: Locale.inAppLanguage("ja", from: Self.english)) == "本番")
+        #expect(AppSettings.appearanceTitle.string(in: Self.english) == "Appearance")
     }
 
     @Test func onlyProductionHidesTheTestCrash() {

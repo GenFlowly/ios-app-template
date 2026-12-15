@@ -1,5 +1,6 @@
 import ConfigKit
 import Foundation
+import LocalizationKit
 import Observation
 import SwiftUI
 
@@ -29,6 +30,9 @@ final class AppSettings {
         }
     }
 
+    /// The appearance row's title in Settings, and the title of the screen it opens.
+    static let appearanceTitle = LocalizedStringResource("Appearance", comment: "[settings] Row that opens the choice of light, dark or the system's appearance, and that screen's title. One or two words.")
+
     static let appearanceKey = "appearance"
     private let defaults: UserDefaults
 
@@ -54,8 +58,8 @@ struct AboutInfo: Equatable {
         stage = try? ConfigReader(infoDictionary: infoDictionary).value(AppConfig.stage)
     }
 
-    /// The stage as Settings shows it: its translated name, or a dash.
-    var stageTitle: String { stage.map { String(localized: $0.title) } ?? "–" }
+    /// The stage as Settings shows it: its name in `locale`'s language, or a dash.
+    func stageTitle(in locale: Locale) -> String { stage.map { $0.title.string(in: locale) } ?? "–" }
 
     /// Every stage but production offers a test crash, so a TestFlight build can check its crash reports.
     var offersTestCrash: Bool { stage != .production }

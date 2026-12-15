@@ -1,9 +1,12 @@
+import ComponentKit
 import DesignKit
+import LocalizationKit
 import SwiftUI
 
 /// The example list: items with a detail screen, an add button and swipe to delete.
 struct ItemsScreen: View {
     @Environment(\.theme) private var theme
+    @Environment(\.locale) private var locale
     let model: ItemsViewModel
 
     var body: some View {
@@ -16,13 +19,14 @@ struct ItemsScreen: View {
                 }
             }
             .background(theme.colors.background)
-            .navigationTitle(Text("Items", comment: "[items] Tab and title of the list of items. One or two words."))
+            // A string rather than a Text, so the title changes when the language does while another tab is showing.
+            .navigationTitle(LocalizedStringResource("Items", comment: "[items] Tab and title of the list of items. One or two words.").string(in: locale))
             .navigationDestination(for: Item.ID.self) { id in
                 if let item = model.item(id) { ItemDetailScreen(item: item) }
             }
             .toolbar {
                 Button {
-                    model.add(title: String(localized: "New item", comment: "[items] Title given to an item the person just added, until they rename it."))
+                    model.add(title: LocalizedStringResource("New item", comment: "[items] Title given to an item the person just added, until they rename it.").string(in: locale))
                 } label: {
                     Image(systemName: "plus")
                         .accessibilityLabel(Text("Add item", comment: "[items] Toolbar button that adds a new item. Read by VoiceOver."))
@@ -64,17 +68,11 @@ struct ItemsScreen: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: theme.spacing.s) {
-            Text("No items yet", comment: "[items] Title shown when the list is empty.")
-                .themeFont(.headline)
-                .foregroundStyle(theme.colors.textPrimary)
-            Text("Add an item with the + button.", comment: "[items] Hint under the empty list's title, pointing to the + button in the toolbar.")
-                .themeFont(.body)
-                .foregroundStyle(theme.colors.textSecondary)
-                .multilineTextAlignment(.center)
-        }
-        .padding(theme.spacing.xl)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        EmptyStateView(
+            LocalizedStringResource("No items yet", comment: "[items] Title shown when the list is empty.").string(in: locale),
+            message: LocalizedStringResource("Add an item with the + button.", comment: "[items] Hint under the empty list's title, pointing to the + button in the toolbar.").string(in: locale),
+            systemImage: "list.bullet"
+        )
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("items.empty")
     }

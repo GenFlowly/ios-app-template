@@ -1,75 +1,87 @@
+import ComponentKit
 import DesignKit
+import LocalizationKit
 import SwiftUI
 
-/// The example settings: the appearance, and the version and build in About (plus the stage in Debug builds, and a
-/// test crash on every stage but production).
+/// The example settings: the appearance and the language, each chosen on a screen of its own, and About with the
+/// version and build (plus the stage in Debug builds), then a test crash on every stage but production.
 struct SettingsScreen: View {
+    /// The screens Settings opens.
+    enum Page: Hashable { case appearance, language }
+
     @Environment(\.theme) private var theme
+    @Environment(\.locale) private var locale
     @Bindable var settings: AppSettings
+    let language: LanguageChoice
     let about: AboutInfo
     var sendTestCrash: @MainActor () -> Void = {}
+    @State private var path: [Page] = []
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Picker(selection: $settings.appearance) {
-                        ForEach(AppSettings.Appearance.allCases) { appearance in
-                            Text(appearance.title).tag(appearance)
+        NavigationStack(path: $path) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: theme.spacing.xl) {
+                    RowGroup {
+                        LinkRow(AppSettings.appearanceTitle.string(in: locale), value: settings.appearance.title.string(in: locale)) {
+                            path.append(.appearance)
                         }
-                    } label: {
-                        Text("Appearance", comment: "[settings] Label of the picker that chooses light, dark or the system's appearance.")
+                        .accessibilityIdentifier("settings.appearance")
+                        LinkRow(LocalizedStringResource("Language", comment: "[settings] Row that opens the list of languages the app can show its text in. The row's value is the language in use, named in itself. One word.").string(in: locale), value: language.inUse.name) {
+                            path.append(.language)
+                        }
+                        .accessibilityIdentifier("settings.language")
                     }
-                    .accessibilityIdentifier("settings.appearance")
-                }
-                .listRowBackground(theme.colors.surface)
-                Section {
-                    row(Text("Version", comment: "[settings.about] Row label: the app's version number."), value: about.version, id: "about.version")
-                    row(Text("Build", comment: "[settings.about] Row label: the app's build number."), value: about.build, id: "about.build")
-                    #if DEBUG
-                    row(Text("Stage", comment: "[settings.about] Row label, Debug builds only: which backend stage the build uses."), value: about.stageTitle, id: "about.stage")
-                    #endif
-                } header: {
-                    Text("About", comment: "[settings] Section title above the version, build and stage.")
-                }
-                .listRowBackground(theme.colors.surface)
-                if about.offersTestCrash {
-                    Section {
-                        Button(role: .destructive, action: sendTestCrash) {
-                            HStack {
-                                Text("Send test crash", comment: "[settings.testing] Button, test builds only: crashes the app on purpose so the team can check crash reports. Short.")
-                                    .foregroundStyle(theme.colors.danger)
-                                Spacer(minLength: 0)
-                            }
-                            .themeFont(.body)
-                            .contentShape(Rectangle())
+                    RowGroup(LocalizedStringResource("About", comment: "[settings] Section title above the version, build and stage.").string(in: locale)) {
+                        ValueRow(LocalizedStringResource("Version", comment: "[settings.about] Row label: the app's version number.").string(in: locale), value: about.version)
+                            .accessibilityIdentifier("about.version")
+                        ValueRow(LocalizedStringResource("Build", comment: "[settings.about] Row label: the app's build number.").string(in: locale), value: about.build)
+                            .accessibilityIdentifier("about.build")
+                        #if DEBUG
+                        ValueRow(LocalizedStringResource("Stage", comment: "[settings.about] Row label, Debug builds only: which backend stage the build uses.").string(in: locale), value: about.stageTitle(in: locale))
+                            .accessibilityIdentifier("about.stage")
+                        #endif
+                    }
+                    if about.offersTestCrash {
+                        ActionButton(LocalizedStringResource("Send test crash", comment: "[settings.testing] Button, test builds only: crashes the app on purpose so the team can check crash reports. Short.").string(in: locale), kind: .destructive, fillsWidth: true) {
+                            sendTestCrash()
                         }
-                        .buttonStyle(.plain)
                         .accessibilityIdentifier("settings.testCrash")
                     }
-                    .listRowBackground(theme.colors.surface)
+                }
+                .padding(theme.spacing.l)
+            }
+            .background(theme.colors.background)
+            // A string rather than a Text, so the title changes when the language does while another screen is on top.
+            .navigationTitle(LocalizedStringResource("Settings", comment: "[settings] Tab and title of the settings screen. One word if possible.").string(in: locale))
+            .navigationDestination(for: Page.self) { page in
+                switch page {
+                case .appearance: AppearanceScreen(settings: settings)
+                case .language: LanguagePicker(choice: language)
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(theme.colors.background)
-            .foregroundStyle(theme.colors.textPrimary)
-            .navigationTitle(Text("Settings", comment: "[settings] Tab and title of the settings screen. One word if possible."))
         }
     }
+}
 
-    private func row(_ label: Text, value: String, id: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: theme.spacing.m) {
-            label
-                .foregroundStyle(theme.colors.textPrimary)
-            Spacer(minLength: theme.spacing.m)
-            Text(verbatim: value)
-                .foregroundStyle(theme.colors.textSecondary)
-                .multilineTextAlignment(.trailing)
+/// The appearance choices, System, Light and Dark, with a check on the chosen one.
+struct AppearanceScreen: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.locale) private var locale
+    @Bindable var settings: AppSettings
+
+    var body: some View {
+        ScrollView {
+            RowGroup {
+                ForEach(AppSettings.Appearance.allCases) { appearance in
+                    OptionRow(appearance.title.string(in: locale), isSelected: settings.appearance == appearance) {
+                        settings.appearance = appearance
+                    }
+                    .accessibilityIdentifier("appearance.\(appearance.rawValue)")
+                }
+            }
+            .padding(theme.spacing.l)
         }
-        .themeFont(.body)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-        .accessibilityValue(Text(verbatim: value))
-        .accessibilityIdentifier(id)
+        .background(theme.colors.background)
+        .navigationTitle(AppSettings.appearanceTitle.string(in: locale))
     }
 }

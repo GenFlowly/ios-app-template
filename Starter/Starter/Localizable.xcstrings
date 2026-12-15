@@ -378,28 +378,10 @@
     "Added %@" : {
       "comment" : "[items.detail] When the item was added. %@ is the date, written the way the person's language writes dates.",
       "localizations" : {
-        "en" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Added %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "添加于 %@"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ को जोड़ा गया"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añadido el %@"
+            "value" : "أُضيف في %@"
           }
         },
         "bn" : {
@@ -408,16 +390,34 @@
             "value" : "%@ তারিখে যোগ করা হয়েছে"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadido el %@"
+          }
+        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajouté le %@"
           }
         },
-        "ar" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أُضيف في %@"
+            "value" : "%@ को जोड़ा गया"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@に追加"
           }
         },
         "pt-BR" : {
@@ -426,16 +426,16 @@
             "value" : "Adicionado em %@"
           }
         },
-        "ja" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@に追加"
+            "value" : "添加于 %@"
           }
         }
       }
     },
     "Appearance" : {
-      "comment" : "[settings] Label of the picker that chooses light, dark or the system's appearance.",
+      "comment" : "[settings] Row that opens the choice of light, dark or the system's appearance, and that screen's title. One or two words.",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -673,28 +673,10 @@
     "Development" : {
       "comment" : "[settings.about] Stage value, test builds only: the build talks to the development servers.",
       "localizations" : {
-        "en" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Development"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "开发"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "डेवलपमेंट"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desarrollo"
+            "value" : "تطوير"
           }
         },
         "bn" : {
@@ -703,16 +685,34 @@
             "value" : "ডেভেলপমেন্ট"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Development"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desarrollo"
+          }
+        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Développement"
           }
         },
-        "ar" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تطوير"
+            "value" : "डेवलपमेंट"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開発"
           }
         },
         "pt-BR" : {
@@ -721,10 +721,10 @@
             "value" : "Desenvolvimento"
           }
         },
-        "ja" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開発"
+            "value" : "开发"
           }
         }
       }
@@ -784,6 +784,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "项目"
+          }
+        }
+      }
+    },
+    "Language" : {
+      "comment" : "[settings] Row that opens the list of languages the app can show its text in. The row's value is the language in use, named in itself. One word.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اللغة"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ভাষা"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Language"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idioma"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langue"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "भाषा"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "言語"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idioma"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "语言"
           }
         }
       }
@@ -850,7 +909,49 @@
     "Local" : {
       "comment" : "[settings.about] Stage value, test builds only: the build talks to a server on this Mac.",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "محلي"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "লোকাল"
+          }
+        },
         "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लोकल"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローカル"
+          }
+        },
+        "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Local"
@@ -860,48 +961,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "本地"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "लोकल"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Local"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "লোকাল"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Local"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "محلي"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Local"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ローカル"
           }
         }
       }
@@ -1027,28 +1086,10 @@
     "Production" : {
       "comment" : "[settings.about] Stage value: the build talks to the live servers.",
       "localizations" : {
-        "en" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Production"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正式"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "प्रोडक्शन"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Producción"
+            "value" : "الإنتاج"
           }
         },
         "bn" : {
@@ -1057,16 +1098,34 @@
             "value" : "প্রোডাকশন"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Production"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Producción"
+          }
+        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Production"
           }
         },
-        "ar" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الإنتاج"
+            "value" : "प्रोडक्शन"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本番"
           }
         },
         "pt-BR" : {
@@ -1075,10 +1134,10 @@
             "value" : "Produção"
           }
         },
-        "ja" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "本番"
+            "value" : "正式"
           }
         }
       }
@@ -1086,28 +1145,10 @@
     "Send test crash" : {
       "comment" : "[settings.testing] Button, test builds only: crashes the app on purpose so the team can check crash reports. Short.",
       "localizations" : {
-        "en" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send test crash"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "发送测试崩溃"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "टेस्ट क्रैश भेजें"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enviar fallo de prueba"
+            "value" : "إرسال تعطّل تجريبي"
           }
         },
         "bn" : {
@@ -1116,16 +1157,34 @@
             "value" : "টেস্ট ক্র্যাশ পাঠান"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send test crash"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar fallo de prueba"
+          }
+        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Envoyer un plantage test"
           }
         },
-        "ar" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "إرسال تعطّل تجريبي"
+            "value" : "टेस्ट क्रैश भेजें"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "テストクラッシュを送信"
           }
         },
         "pt-BR" : {
@@ -1134,10 +1193,10 @@
             "value" : "Enviar falha de teste"
           }
         },
-        "ja" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "テストクラッシュを送信"
+            "value" : "发送测试崩溃"
           }
         }
       }

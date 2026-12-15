@@ -40,6 +40,16 @@ struct AppTests {
         #expect(seeded.about.stage == .local)
     }
 
+    /// The language is kept with the other settings: in a test's suite when it has one, which a reset clears.
+    @Test func theLanguageChoiceLivesWithTheSettings() {
+        let suite = "starter-tests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        AppEnvironment.live(options: LaunchOptions(arguments: ["-starterDefaults", suite])).language.code = "fr"
+        #expect(defaults.stringArray(forKey: "AppleLanguages") == ["fr"])
+        #expect(AppEnvironment.live(options: LaunchOptions(arguments: ["-starterDefaults", suite])).language.code == "fr")
+        #expect(AppEnvironment.live(options: LaunchOptions(arguments: ["-starterDefaults", suite, "-starterReset"])).language.code == nil)
+    }
+
     @Test func sentryGetsTheDSNAndStageFromConfig() {
         let settings = AppConfig.sentrySettings(ConfigReader(infoDictionary: ["AppStage": "development", "SentryDSN": "https://key@example.invalid/1"]))
         #expect(settings.dsn == "https://key@example.invalid/1")
@@ -64,7 +74,8 @@ struct AppTests {
             for view in [
                 AnyView(RootView().environment(environment)),
                 AnyView(ItemsScreen(model: environment.items)),
-                AnyView(SettingsScreen(settings: environment.settings, about: environment.about, sendTestCrash: environment.sendTestCrash)),
+                AnyView(SettingsScreen(settings: environment.settings, language: environment.language, about: environment.about, sendTestCrash: environment.sendTestCrash)),
+                AnyView(NavigationStack { AppearanceScreen(settings: environment.settings) }),
                 AnyView(ItemDetailScreen(item: Item.samples(now: .now)[0])),
                 AnyView(ItemDetailScreen(item: Item(title: "No note", added: .now))),
             ] {
