@@ -1,0 +1,123 @@
+name: iOS app
+
+# The workflow every app made from the template calls, at the tag its .template-version pins:
+#
+#   jobs:
+#     ios:
+#       uses: GenFlowly/ios-app-template/.github/workflows/ios.yml@v1.4.0
+#       with: { upload: beta }        # none (the default), beta or release
+#       secrets: inherit
+#
+# The tests job runs the app's `tests` lane (unit and UI tests, the audit walk, the translation and AGENTS.md
+# checks) and gates the app at the threshold in its coverage.json. With `upload`, the upload job then runs the
+# `beta` or `release` lane, one at a time per app, because version and build numbers come from App Store Connect.
+# The lanes and the secrets they read are described at the top of fastlane/Fastfile.
+on:
+  workflow_call:
+    inputs:
+      upload:
+        description: none, beta (TestFlight) or release (TestFlight and the App Store draft)
+        type: string
+        default: none
+      runner:
+        type: string
+        default: xcode-27
+      xcode-path:
+        type: string
+        default: /Applications/Xcode_27.2.app
+      simulator:
+        type: string
+        default: iPhone 18 Pro
+      timeout-minutes:
+        type: number
+        default: 75
+
+env:
+  DEVELOPER_DIR: ${{ inputs.xcode-path }}/Contents/Developer
+  IOS_TEST_DEVICE: ${{ inputs.simulator }}
+  LANG: en_US.UTF-8
+  FASTLANE_SKIP_UPDATE_CHECK: 1
+  FASTLANE_HIDE_CHANGELOG: 1
+
+jobs:
+  tests:
+    name: Tests
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Template version
+        id: template
+        run: echo "ref=v$(tr -d '[:space:]' < .template-version | sed 's/^v//')" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          repository: GenFlowly/ios-app-template
+          ref: ${{ steps.template.outputs.ref }}
+          path: .template
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          fastlane --version | tail -1
+
+      - name: Tests, translations and AGENTS.md
+        run: fastlane ios tests
+
+      - name: Coverage
+        run: python3 .template/scripts/coverage_gate.py build/tests/tests.xcresult --config coverage.json
+
+      - name: Keep logs and test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-tests
+          path: |
+            build/logs
+            build/tests
+          if-no-files-found: ignore
+
+  upload:
+    name: ${{ inputs.upload == 'release' && 'TestFlight and App Store draft' || 'TestFlight' }}
+    needs: tests
+    if: inputs.upload == 'beta' || inputs.upload == 'release'
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    concurrency:
+      group: ios-upload-${{ github.repository }}
+      cancel-in-progress: false
+    permissions:
+      # The lane tags the uploaded commit and pushes the tag.
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The previous upload's tag, for "What to test".
+          fetch-depth: 0
+
+      - name: Template version
+        id: template
+        run: echo "ref=v$(tr -d '[:space:]' < .template-version | sed 's/^v//')" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          repository: GenFlowly/ios-app-template
+          ref: ${{ steps.template.outputs.ref }}
+          path: .template
+
+      - name: Upload
+        env:
+          SECRETS_JSON: ${{ toJSON(secrets) }}
+        run: python3 .template/scripts/run_with_secrets.py fastlane ios "${{ inputs.upload }}"
+
+      - name: Keep logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-upload
+          path: build/logs
+          if-no-files-found: ignore
