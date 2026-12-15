@@ -17,6 +17,10 @@ or "None". The weekly upgrade PR copies them into its description.
 - CI: `scripts/coverage_gate.py` gates each target in `coverage.json` at 85% of lines, `scripts/check_api.py`
   checks the public API against the last release tag (a break needs the `major` label), and the scripts' own tests
   run under `coverage` at 85%.
+- The shared release lanes (`fastlane/Fastfile`): `tests`, `beta`, `release` and `ensure_app_record`. Versions
+  come from App Store Connect with `MARKETING_VERSION` as the floor, each upload is tagged `app-v<version>+<build>`
+  with "What to test" from the commits since the previous tag, and a Release build stops before it starts when a
+  required value is a placeholder or a DSN has no Sentry credentials. The helpers are tested with minitest at 85%.
 
 ### Changed
 - Nothing yet.

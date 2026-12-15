@@ -77,6 +77,23 @@ least-covered files of a failing target in the job summary. A target with no exe
 are never gated, and the `#Preview` macro's expansions come off their file. With Xcode 27.2 the compiler gives macro
 expansions no coverage at all, so a `#Preview` block already costs nothing there.
 
+## The release lanes
+
+`fastlane/Fastfile` holds the lanes every app uses: `tests`, `beta`, `release` and `ensure_app_record`. An app's own
+Fastfile only sets `APP_SETTINGS` (bundle ID, name, team, project, scheme, test targets and the values its Release
+build must have) and imports the shared one at its pinned version:
+
+```ruby
+import_from_git(url: "https://github.com/GenFlowly/ios-app-template", path: "fastlane/Fastfile",
+                version: File.read("../.template-version").strip.delete_prefix("v"))
+```
+
+The settings, secrets and lanes are described at the top of `fastlane/Fastfile`. Each upload takes the next patch
+version above what App Store Connect has seen (with `MARKETING_VERSION` as the floor) and the next build number,
+tags its commit `app-v<version>+<build>`, and lists the commit subjects since the previous tag as TestFlight's
+"What to test". `import_from_git` checks out only the Fastfile and `fastlane/actions/` at the pinned tag, so the lane
+helpers live in `fastlane/actions/lib/`.
+
 ## Working on the template
 
 ```sh
@@ -87,6 +104,7 @@ xcodebuild test -scheme IOSAppTemplate-Package -destination 'platform=iOS Simula
   -enableCodeCoverage YES -resultBundlePath build/package.xcresult
 python3 scripts/coverage_gate.py build/package.xcresult --config coverage.json
 python3 scripts/check_api.py                              # public API against the last release tag
+ruby fastlane/test/run.rb                                 # lane helper tests, 85% of lines (stdlib Coverage)
 ```
 
 CI runs these on every PR, plus the scripts' own coverage (85%) and gitleaks. The API check fails on a break unless

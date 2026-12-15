@@ -1,0 +1,360 @@
+# The shared release lanes of every GenFlowly iOS app. An app never copies this file. Its own fastlane/Fastfile sets
+# APP_SETTINGS and then imports this one at the template version the app pins in .template-version:
+#
+#   APP_SETTINGS = {
+#     identifier: "com.genflowly.hello",              # the app target's bundle ID
+#     name: "Hello",                                  # the App Store Connect name, used to register the bundle ID
+#     team_id: "FQ229A9NBM",                          # the Apple Developer team
+#     project: "Hello.xcodeproj",                     # from the repository root
+#     scheme: "Hello",
+#     app_target: "Hello",                            # optional, defaults to the scheme: the target signed for release
+#     test_targets: %w[HelloTests HelloUITests],      # optional, defaults to everything the scheme's test plan runs
+#     release_values: %w[SENTRY_DSN API_BASE_URL],    # optional: build settings a Release build must have
+#     secrets: { "API_KEY" => "IOS_API_KEY" },        # optional: build setting => environment variable, for CI.xcconfig
+#     config_dir: "BuildSettings",                    # optional: CI.xcconfig goes here, stages in Environments/
+#     release_stage: "production",                    # optional: the stage beta and release build
+#     export_options: { iCloudContainerEnvironment: "Production" },  # optional, added to the export options
+#     template_dir: "..", components_dir: "../.components",  # optional: only when a package is a local path
+#   }.freeze
+#
+#   import_from_git(url: "https://github.com/GenFlowly/ios-app-template", path: "fastlane/Fastfile",
+#                   version: File.read("../.template-version").strip.delete_prefix("v"))
+#
+# The import evaluates this file in the same scope as the app's Fastfile, so it reads APP_SETTINGS directly. The
+# settings are checked when the file is read (unknown keys too), so a typo stops every lane, `fastlane lanes` included.
+# import_from_git checks out only this file and the fastlane/actions folder at the pinned tag, which is why the
+# helpers live in fastlane/actions/lib (tested by `ruby fastlane/test/run.rb`).
+#
+# Lanes, run from the app's repository root:
+#   fastlane ios tests                       # unit and UI tests on a simulator, coverage, junit and a result bundle,
+#                                            # then the template's translation and AGENTS.md checks
+#   fastlane ios tests device:"iPhone 17"    # on another simulator; stage:development writes CI.xcconfig first
+#   fastlane ios beta                        # signed build -> TestFlight, internal testers
+#   fastlane ios release                     # signed build -> TestFlight -> App Store version draft with the build
+#   fastlane ios ensure_app_record           # registers the bundle ID; stops if the App Store Connect app is missing
+#
+# Each upload takes the next patch version above the highest App Store Connect has seen (TestFlight and the live
+# version), with MARKETING_VERSION as the floor, and the latest TestFlight build number + 1. It tags its commit
+# app-v<version>+<build> and pushes the tag, so the job needs `contents: write` and a checkout with fetch-depth: 0.
+# TestFlight's "What to test" lists the commit subjects since the previous tag. Submitting for review stays by hand.
+#
+# Every credential is an environment variable, set by the app's workflow from secrets:
+#   APP_STORE_CONNECT_API_KEY_ID / APP_STORE_CONNECT_API_ISSUER_ID / APP_STORE_CONNECT_API_KEY_P8 (base64 .p8)
+#   IOS_DISTRIBUTION_CERT_P12 (base64 .p12) / IOS_DISTRIBUTION_CERT_PASSWORD / IOS_DISTRIBUTION_CERT_ID (optional)
+#   IOS_SENTRY_DSN (optional) and each variable named in `secrets`, written into CI.xcconfig
+#   SENTRY_AUTH_TOKEN / SENTRY_ORG / SENTRY_PROJECT: required once the build has a DSN, for the dSYM upload
+#
+# Before anything slow, beta and release stop on a release value that is empty, still a REPLACE_WITH_… placeholder
+# or an unexpanded $(…), on a DSN without the Sentry credentials, and on any missing secret, naming each.
+
+require "base64"
+require "fileutils"
+require "open3"
+require "tmpdir"
+
+lane_helpers = Dir[File.join(File.expand_path(File.dirname(__FILE__)), "actions", "lib", "*.rb")].sort
+UI.user_error!("The lane helpers aren't next to #{__FILE__} in actions/lib.") if lane_helpers.empty?
+lane_helpers.each { |helper| require helper }
+
+default_platform(:ios)
+
+unless defined?(APP_SETTINGS)
+  UI.user_error!("Set APP_SETTINGS in the app's fastlane/Fastfile before importing the shared lanes. The settings are listed at the top of #{__FILE__}.")
+end
+begin
+  LANES = TemplateLanes::Settings.new(APP_SETTINGS)
+rescue ArgumentError => e
+  UI.user_error!(e.message)
+end
+
+# Ruby code in a Fastfile runs inside fastlane/, so every path is anchored to the app's repository root.
+APP_ROOT = File.expand_path("..", FastlaneCore::FastlaneFolder.path)
+PROJECT_PATH = File.join(APP_ROOT, LANES.project)
+CONFIG_DIR = File.join(APP_ROOT, LANES.config_dir)
+CI_XCCONFIG = File.join(CONFIG_DIR, "CI.xcconfig")
+OUTPUT_DIR = File.join(APP_ROOT, "build")
+PACKAGES_DIR = File.join(OUTPUT_DIR, "SourcePackages")
+KEYCHAIN = "fastlane_tmp_keychain".freeze
+DEFAULT_TEST_DEVICE = "iPhone 18 Pro".freeze
+
+platform :ios do
+  desc "Unit and UI tests on a simulator, with coverage, junit and a result bundle (build/tests/tests.xcresult), then the template's translation and AGENTS.md checks. device: simulator name (default IOS_TEST_DEVICE, then iPhone 18 Pro). stage: write CI.xcconfig for that stage first."
+  lane :tests do |options|
+    result_bundle = File.join(OUTPUT_DIR, "tests", "tests.xcresult")
+    FileUtils.rm_rf(result_bundle)
+    params = {
+      project: PROJECT_PATH,
+      scheme: LANES.scheme,
+      configuration: "Debug",
+      # Named with no OS version, so scan takes the device's newest runtime. Unnamed, scan takes the first simulator
+      # simctl lists, which sits on the runner image's oldest runtime, and that one no longer boots there.
+      device: test_device(options[:device]),
+      ensure_devices_found: true,
+      code_coverage: true,
+      cloned_source_packages_path: PACKAGES_DIR,
+      xcargs: "CODE_SIGNING_ALLOWED=NO",
+      buildlog_path: File.join(OUTPUT_DIR, "logs"),
+      output_directory: File.join(OUTPUT_DIR, "tests"),
+      output_types: "junit",
+      result_bundle: true,
+      result_bundle_path: result_bundle
+    }
+    params[:only_testing] = LANES.test_targets unless LANES.test_targets.empty?
+    params[:xcconfig] = write_ci_xcconfig(options[:stage], with_secrets: false) if options[:stage]
+    run_tests(params)
+    run_content_checks
+  end
+
+  desc "Signed Release build, uploaded to TestFlight for internal testers. stage: the build's stage (default the app's release_stage)."
+  lane :beta do |options|
+    upload_build(stage: options[:stage] || LANES.release_stage, app_store: false)
+  end
+
+  desc "Signed Release build to TestFlight, then the App Store version draft created or renamed to match, with the build selected. Submitting for review stays in App Store Connect."
+  lane :release do |options|
+    upload_build(stage: options[:stage] || LANES.release_stage, app_store: true)
+  end
+
+  desc "Registers the bundle ID through the App Store Connect API, and stops early, saying how, if the App Store Connect app doesn't exist yet."
+  lane :ensure_app_record do
+    require_secrets(TemplateLanes::Checks::CONNECT_SECRETS)
+    connect_api_key
+    check_app_record
+  end
+end
+
+# Both lanes that upload: the checks that need no network, then App Store Connect, the signed build, Sentry,
+# TestFlight and the tag, and for a release the App Store version draft.
+def upload_build(stage:, app_store:)
+  xcconfig = write_ci_xcconfig(stage, with_secrets: true)
+  settings = release_build_settings(xcconfig)
+  problems = TemplateLanes::Checks.release_value_problems(settings, LANES.release_values)
+  unless problems.empty?
+    UI.user_error!("The #{stage} Release build isn't ready to ship: #{problems.join('; ')}. Set #{problems.size == 1 ? 'it' : 'them'} in #{LANES.config_dir}/Environments/#{stage}.xcconfig or as CI secrets.")
+  end
+  dsn = settings["SENTRY_DSN"].to_s
+  missing_sentry = TemplateLanes::Checks.missing_for_sentry(dsn, ENV)
+  unless missing_sentry.empty?
+    UI.user_error!("This build has a Sentry DSN, so its dSYMs must reach Sentry before TestFlight, and #{missing_sentry.join(', ')} #{missing_sentry.size == 1 ? 'is' : 'are'} not set.")
+  end
+  UI.user_error!("This build has a Sentry DSN and sentry-cli is not installed (brew install sentry-cli).") if !dsn.strip.empty? && !command?("sentry-cli")
+  require_secrets(TemplateLanes::Checks::CONNECT_SECRETS + TemplateLanes::Checks::SIGNING_SECRETS)
+  ensure_full_history
+
+  api_key = connect_api_key
+  check_app_record
+  latest_build = latest_testflight_build_number(api_key: api_key, app_identifier: LANES.identifier, initial_build_number: 0)
+  build_number = TemplateLanes::Versioning.next_build(latest_build)
+  # Debug and Release use different Info plists; without a configuration the action prompts for one, which aborts
+  # on CI.
+  floor = get_version_number(xcodeproj: PROJECT_PATH, target: LANES.app_target, configuration: "Release")
+  version = TemplateLanes::Versioning.next_version(floor, lane_context[SharedValues::LATEST_TESTFLIGHT_VERSION], live_app_version)
+  notes = what_to_test
+  UI.message("Uploading #{LANES.identifier} #{version} (#{build_number})\n#{notes}")
+
+  ipa = build_signed(api_key: api_key, xcconfig: xcconfig, version: version, build_number: build_number)
+  upload_debug_symbols(version, build_number) unless dsn.strip.empty?
+  # A release waits for Apple to finish processing, since an App Store version only takes a processed build. A beta
+  # waits only until the build appears, to set What to test.
+  upload_to_testflight(
+    api_key: api_key,
+    ipa: ipa,
+    app_identifier: LANES.identifier,
+    changelog: notes,
+    distribute_external: false,
+    skip_waiting_for_build_processing: !app_store
+  )
+  tag_upload(version, build_number)
+  draft_app_store_version(version, build_number) if app_store
+end
+
+# Archive and export with the Apple Distribution certificate from the secrets and an App Store profile fetched (or
+# created) through the API key. Returns the .ipa path.
+def build_signed(api_key:, xcconfig:, version:, build_number:)
+  setup_ci
+  import_certificate(
+    certificate_path: write_secret_file("distribution.p12", ENV["IOS_DISTRIBUTION_CERT_P12"]),
+    certificate_password: ENV["IOS_DISTRIBUTION_CERT_PASSWORD"].to_s,
+    keychain_name: KEYCHAIN,
+    keychain_password: ""
+  )
+  profile = { api_key: api_key, app_identifier: LANES.identifier, readonly: false }
+  profile[:cert_id] = ENV["IOS_DISTRIBUTION_CERT_ID"] unless ENV["IOS_DISTRIBUTION_CERT_ID"].to_s.strip.empty?
+  get_provisioning_profile(profile)
+  profile_name = lane_context[SharedValues::SIGH_NAME]
+
+  # Signing goes on the app target only. As xcargs it would also reach the Swift package resource bundles, which
+  # then demand a team of their own. The action edits project.pbxproj in place, so it is restored afterwards.
+  pbxproj = File.join(PROJECT_PATH, "project.pbxproj")
+  original_pbxproj = File.read(pbxproj)
+  begin
+    update_code_signing_settings(
+      path: PROJECT_PATH,
+      targets: [LANES.app_target],
+      build_configurations: ["Release"],
+      use_automatic_signing: false,
+      team_id: LANES.team_id,
+      code_sign_identity: "Apple Distribution",
+      profile_name: profile_name
+    )
+    build_app(
+      project: PROJECT_PATH,
+      scheme: LANES.scheme,
+      configuration: "Release",
+      xcconfig: xcconfig,
+      cloned_source_packages_path: PACKAGES_DIR,
+      output_directory: OUTPUT_DIR,
+      output_name: "#{LANES.scheme}.ipa",
+      buildlog_path: File.join(OUTPUT_DIR, "logs"),
+      export_method: "app-store",
+      export_team_id: LANES.team_id,
+      export_options: {
+        signingStyle: "manual",
+        provisioningProfiles: { LANES.identifier => profile_name }
+      }.merge(LANES.export_options),
+      xcargs: "MARKETING_VERSION=#{version} CURRENT_PROJECT_VERSION=#{build_number}"
+    )
+  ensure
+    File.write(pbxproj, original_pbxproj)
+  end
+end
+
+# Sentry can only turn a crash's addresses into function names and line numbers with the dSYMs of that exact
+# build, so a build that ships a DSN never goes out without them. The release is the one the app reports.
+def upload_debug_symbols(version, build_number)
+  dsym_zip = lane_context[SharedValues::DSYM_OUTPUT_PATH].to_s
+  UI.user_error!("build_app left no dSYM archive (Release must build dwarf-with-dsym)") unless File.file?(dsym_zip)
+  dsyms = Dir.mktmpdir
+  sh("unzip", "-q", dsym_zip, "-d", dsyms)
+  release = TemplateLanes::Sentry.release_name(LANES.identifier, version, build_number)
+  TemplateLanes::Sentry.commands(release, dsyms).each { |command| sh(*command) }
+end
+
+# A command-line xcconfig outranks the target's own, so the stage and the secrets written here are what ships.
+def write_ci_xcconfig(stage, with_secrets:)
+  unless File.exist?(File.join(CONFIG_DIR, "Environments", "#{stage}.xcconfig"))
+    UI.user_error!("Unknown stage '#{stage}': there is no #{LANES.config_dir}/Environments/#{stage}.xcconfig")
+  end
+  values = with_secrets ? LANES.secrets.map { |setting, variable| [setting, ENV[variable]] }.to_h : {}
+  File.write(CI_XCCONFIG, TemplateLanes::Xcconfig.render(stage, values))
+  written = values.reject { |_, value| value.to_s.strip.empty? }.keys
+  UI.message("#{LANES.config_dir}/CI.xcconfig: stage #{stage}, secrets #{written.inspect}")
+  CI_XCCONFIG
+end
+
+# The app target's Release build settings with the CI xcconfig on top: what the build will actually use.
+def release_build_settings(xcconfig)
+  output = capture(
+    "xcodebuild", "-showBuildSettings", "-json", "-project", PROJECT_PATH, "-target", LANES.app_target,
+    "-configuration", "Release", "-xcconfig", xcconfig
+  )
+  TemplateLanes::BuildSettings.for_target(output, LANES.app_target)
+rescue ArgumentError => e
+  UI.user_error!(e.message)
+end
+
+# The translation rules and the AGENTS.md blocks, checked with the scripts of the template and component library
+# versions the app pins. The test build has resolved both packages by now.
+def run_content_checks
+  checks = TemplateLanes::ContentChecks
+  template = checks.locate(checks::TEMPLATE, setting: :template_dir, explicit: LANES.template_dir, root: APP_ROOT, packages_dir: PACKAGES_DIR, marker: "scripts/localization.py")
+  components = checks.locate(checks::COMPONENTS, setting: :components_dir, explicit: LANES.components_dir, root: APP_ROOT, packages_dir: PACKAGES_DIR, marker: "agents")
+  Dir.chdir(APP_ROOT) { checks.commands(template, components).each { |command| sh(*command) } }
+rescue ArgumentError => e
+  UI.user_error!(e.message)
+end
+
+def what_to_test
+  previous, found = Open3.capture2e("git", "describe", "--tags", "--abbrev=0", "--match", "#{TemplateLanes::Versioning::TAG_PREFIX}*", chdir: APP_ROOT)
+  previous = found.success? ? previous.strip : nil
+  range = previous ? ["#{previous}..HEAD"] : ["-n", "200", "HEAD"]
+  subjects = capture("git", "log", "--no-merges", "--format=%s", *range).lines
+  TemplateLanes::ReleaseNotes.what_to_test(subjects, previous)
+end
+
+def tag_upload(version, build_number)
+  tag = TemplateLanes::Versioning.tag(version, build_number)
+  sh("git", "-C", APP_ROOT, "tag", tag)
+  sh("git", "-C", APP_ROOT, "push", "origin", "refs/tags/#{tag}")
+  UI.success("Tagged #{tag}")
+end
+
+# The notes and the tags read the history, which a shallow checkout doesn't have.
+def ensure_full_history
+  return unless capture("git", "rev-parse", "--is-shallow-repository").strip == "true"
+
+  UI.user_error!("This checkout is shallow, so the previous upload's tag can't be found. Check out with fetch-depth: 0.")
+end
+
+def connect_api_key
+  app_store_connect_api_key(
+    key_id: ENV["APP_STORE_CONNECT_API_KEY_ID"].strip,
+    issuer_id: ENV["APP_STORE_CONNECT_API_ISSUER_ID"].strip,
+    key_content: ENV["APP_STORE_CONNECT_API_KEY_P8"].strip,
+    is_key_content_base64: true
+  )
+end
+
+# The bundle ID can be registered through the API, so it is. The App Store Connect app record cannot (Apple's API
+# has no endpoint for it), so a missing record stops the run before the long build.
+def check_app_record
+  if Spaceship::ConnectAPI::BundleId.find(LANES.identifier).nil?
+    Spaceship::ConnectAPI::BundleId.create(name: LANES.name, identifier: LANES.identifier, platform: Spaceship::ConnectAPI::BundleIdPlatform::IOS)
+    UI.success("Registered bundle ID #{LANES.identifier}")
+  end
+  return unless Spaceship::ConnectAPI::App.find(LANES.identifier).nil?
+
+  UI.user_error!("App Store Connect has no app with bundle ID #{LANES.identifier}. Create it once (Apps > + > New App: platform iOS, name #{LANES.name}, bundle ID #{LANES.identifier}), then run this again.")
+end
+
+def live_app_version
+  app = Spaceship::ConnectAPI::App.find(LANES.identifier)
+  app.get_live_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS)&.version_string
+end
+
+# Leaves the App Store version page ready to submit: the unreleased version is created (or renamed) to match the
+# build and the build is selected on it. deliver only selects a build as part of submitting for review, hence the
+# direct API calls.
+def draft_app_store_version(version, build_number)
+  platform = Spaceship::ConnectAPI::Platform::IOS
+  app = Spaceship::ConnectAPI::App.find(LANES.identifier)
+  draft = app.get_edit_app_store_version(platform: platform)
+  waiting = draft if draft&.app_version_state == Spaceship::ConnectAPI::AppStoreVersion::AppVersionState::WAITING_FOR_REVIEW
+  locked = waiting || app.get_in_review_app_store_version(platform: platform)
+  if locked
+    UI.user_error!("Version #{version} (#{build_number}) is in TestFlight, but version #{locked.version_string} is with App Review and can't be renamed. To ship a newer build, remove #{locked.version_string} from review in App Store Connect and run this again.")
+  end
+  app.ensure_version!(version, platform: platform)
+  draft = app.get_edit_app_store_version(platform: platform)
+  build = Spaceship::ConnectAPI::Build.all(app_id: app.id, version: version, build_number: build_number.to_s, platform: platform).first
+  UI.user_error!("Build #{version} (#{build_number}) is not in App Store Connect") if build.nil?
+  draft.select_build(build_id: build.id)
+  UI.success("App Store version #{version} has build #{build_number} selected; submit it for review in App Store Connect once it passes TestFlight.")
+end
+
+def require_secrets(names)
+  missing = TemplateLanes::Checks.missing(ENV, names)
+  return if missing.empty?
+
+  UI.user_error!("#{missing.join(', ')} #{missing.size == 1 ? 'is' : 'are'} not set. Add #{missing.size == 1 ? 'it' : 'them'} as repository secrets and pass #{missing.size == 1 ? 'it' : 'them'} to this step.")
+end
+
+def test_device(requested)
+  [requested, ENV["IOS_TEST_DEVICE"], DEFAULT_TEST_DEVICE].map(&:to_s).map(&:strip).find { |name| !name.empty? }
+end
+
+def write_secret_file(name, base64)
+  path = File.join(Dir.mktmpdir, name)
+  File.binwrite(path, Base64.decode64(base64))
+  path
+end
+
+def command?(name)
+  system("which #{name} > /dev/null 2>&1")
+end
+
+def capture(*command)
+  output, errors, status = Open3.capture3(*command, chdir: APP_ROOT)
+  UI.user_error!("#{command.first(3).join(' ')} failed: #{errors.strip}") unless status.success?
+  output
+end

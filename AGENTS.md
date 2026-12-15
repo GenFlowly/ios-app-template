@@ -16,6 +16,9 @@ by version, so a change here reaches every app through an upgrade PR. Read READM
   an exclusion; add tests.
 - A change to a public API is a major version. A change every app must act on gets upgrade notes in CHANGELOG.md.
 - Python scripts use the standard library and unittest only, so CI needs nothing installed but `coverage`.
+- The release lanes live in `fastlane/Fastfile`, which apps import at their pinned version. Lane logic that can be
+  tested goes in `fastlane/actions/lib/` (plain Ruby, no fastlane), with minitest tests in `fastlane/test/`. Ruby 2.6
+  and 3.x both run them, and nothing is installed: no gems, no SimpleCov.
 - Never commit secrets. The pre-commit hook runs gitleaks: `git config core.hooksPath .githooks`.
 
 ## Before finishing
@@ -28,4 +31,5 @@ xcodebuild test -scheme IOSAppTemplate-Package -destination 'platform=iOS Simula
   -enableCodeCoverage YES -resultBundlePath build/package.xcresult
 python3 scripts/coverage_gate.py build/package.xcresult --config coverage.json
 python3 scripts/check_api.py                              # public API against the last release tag
+ruby fastlane/test/run.rb                                 # lane helper tests, 85% of lines
 ```

@@ -47,6 +47,23 @@ jobs:
           coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
           coverage report --fail-under=85 > /dev/null
 
+  lanes:
+    name: Lane helper tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+
+      - name: The shared Fastfile parses
+        run: ruby -c fastlane/Fastfile
+
+      - name: Minitest, 85% of lines
+        run: ruby fastlane/test/run.rb
+
   package:
     name: Package tests
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
