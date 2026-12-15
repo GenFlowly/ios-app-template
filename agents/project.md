@@ -6,7 +6,8 @@
 - A feature is a folder, `Features/<Feature>`, holding its screens and view model. Logic goes in the view model and
   plain types, never in views; views stay thin.
 - Swift 6 language mode, strict concurrency, iOS 18 minimum.
-- Build and test: `xcodebuild test -project <App>.xcodeproj -scheme <App> -destination 'platform=iOS Simulator,name=iPhone 17 Pro'`.
+- Build and test with `fastlane ios tests`: the unit and UI tests, coverage, then the translation and AGENTS.md
+  checks. Run it before finishing a change. One simulator: `fastlane ios tests device:"iPhone 17 Pro"`.
 - The template's shared code (its Swift package, fastlane lanes and workflows) comes by version, pinned in
   `.template-version`; the component library is pinned in the Xcode project. Never copy or edit them here: an app
   that needs something different asks the template or the library for a setting.
