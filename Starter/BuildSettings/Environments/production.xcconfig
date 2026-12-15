@@ -1,0 +1,3 @@
+// The production stage. Values here are public; secrets such as the Sentry DSN come from CI.
+APP_STAGE = production
+SENTRY_DSN =

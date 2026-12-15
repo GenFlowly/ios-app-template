@@ -1,0 +1,4 @@
+// Debug builds use the local stage. CI passes BuildSettings/CI.xcconfig on the command line, which outranks this.
+#include "Environments/local.xcconfig"
+
+INFOPLIST_FILE = BuildSettings/Info.plist

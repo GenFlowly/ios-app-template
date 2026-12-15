@@ -1,0 +1,12 @@
+# The app's names and IDs for the template's shared lanes, imported at the version .template-version pins. Every
+# setting, lane and secret is described at the top of the template's fastlane/Fastfile.
+APP_SETTINGS = {
+  identifier: "com.genflowly.starter",
+  name: "Starter",
+  team_id: "FQ229A9NBM",
+  project: "Starter.xcodeproj",
+  scheme: "Starter",
+}.freeze
+
+import_from_git(url: "https://github.com/GenFlowly/ios-app-template", path: "fastlane/Fastfile",
+                version: File.read(File.join(__dir__, "..", ".template-version")).strip.delete_prefix("v"))

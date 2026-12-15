@@ -1,0 +1,14 @@
+name: CI
+
+# Tests on every PR. The steps are the template's, at the tag .template-version pins.
+on:
+  pull_request:
+    paths-ignore: ['**/*.md']
+  workflow_dispatch:
+
+jobs:
+  ios:
+    uses: GenFlowly/ios-app-template/.github/workflows/ios.yml@TEMPLATE_REF
+    with:
+      runner: ${{ vars.IOS_RUNNER || 'xcode-27' }}
+    secrets: inherit

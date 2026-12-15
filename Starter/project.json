@@ -1,0 +1,23 @@
+{
+  "name": "Starter",
+  "output_dir": ".",
+  "bundle_id": "com.genflowly.starter",
+  "team_id": "FQ229A9NBM",
+  "deployment_target": "18.0",
+  "marketing_version": "1.0",
+  "regions": ["en", "zh-Hans", "hi", "es", "bn", "fr", "ar", "pt-BR", "ja", "Base"],
+  "xcconfigs": {"Debug": "BuildSettings/Debug.xcconfig", "Release": "BuildSettings/Release.xcconfig"},
+  "app_settings": {
+    "INFOPLIST_KEY_CFBundleDisplayName": "Starter",
+    "INFOPLIST_KEY_ITSAppUsesNonExemptEncryption": "NO",
+    "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.productivity"
+  },
+  "packages": [
+    {"name": "IOSAppTemplate", "path": "..", "products": {"Starter": ["ObservabilityKit", "SentryAdapter", "ConfigKit"], "StarterTests": ["ConfigKit"]}},
+    {"name": "IOSComponents", "path": "../.components", "products": {
+      "Starter": ["DesignKit", "ComponentKit", "GestureKit", "LocalizationKit"],
+      "StarterTests": ["DesignKit", "TestKit"],
+      "StarterUITests": ["UITestKit"]
+    }}
+  ]
+}

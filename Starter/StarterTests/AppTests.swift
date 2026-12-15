@@ -1,0 +1,72 @@
+import ConfigKit
+import DesignKit
+import Foundation
+import SwiftUI
+import TestKit
+import Testing
+@testable import Starter
+
+@MainActor
+@Suite("App")
+struct AppTests {
+    @Test func theAppsThemePassesTheThemeCheck() {
+        let problems = ThemeChecks.problems(for: .app)
+        #expect(problems.isEmpty, "\(problems.joined(separator: "\n"))")
+    }
+
+    @Test func launchOptionsReadSeedDefaultsAndReset() {
+        let options = LaunchOptions(arguments: ["Starter", "-starterSeed", "empty", "-starterDefaults", "suite", "-starterReset"])
+        #expect(options.seed == .empty)
+        #expect(options.defaultsSuite == "suite")
+        #expect(options.resetSettings)
+        let plain = LaunchOptions(arguments: ["Starter", "-starterSeed", "lots", "-starterDefaults"])
+        #expect(plain.seed == .sample)
+        #expect(plain.defaultsSuite == nil)
+        #expect(!plain.resetSettings)
+    }
+
+    @Test func theLiveEnvironmentFollowsTheLaunchOptions() {
+        let suite = "starter-tests-\(UUID().uuidString)"
+        UserDefaults(suiteName: suite)!.set("dark", forKey: AppSettings.appearanceKey)
+        let empty = AppEnvironment.live(options: LaunchOptions(arguments: ["-starterSeed", "empty", "-starterDefaults", suite, "-starterReset"]))
+        #expect(empty.items.isEmpty)
+        #expect(empty.settings.appearance == .system)
+        let seeded = AppEnvironment.live(options: LaunchOptions(arguments: []))
+        #expect(seeded.items.items == Item.samples)
+        #expect(seeded.about.stage == .local)
+    }
+
+    @Test func sentryGetsTheDSNAndStageFromConfig() {
+        let settings = AppConfig.sentrySettings(ConfigReader(infoDictionary: ["AppStage": "development", "SentryDSN": "https://key@example.invalid/1"]))
+        #expect(settings.dsn == "https://key@example.invalid/1")
+        #expect(settings.environment == "development")
+        let local = AppConfig.sentrySettings(ConfigReader(infoDictionary: ["AppStage": "local", "SentryDSN": ""]))
+        #expect(local.dsn == nil)
+        #expect(AppConfig.sentrySettings(ConfigReader(infoDictionary: [:])).environment == "unknown")
+    }
+
+    @Test func theBuiltAppsConfigIsComplete() {
+        #expect(ConfigReader().problems(AppConfig.all).isEmpty)
+        #expect(!ConfigReader(infoDictionary: ["AppStage": "staging"]).problems(AppConfig.all).isEmpty)
+    }
+
+    @Test func aBadConfigInAReleaseBuildIsReportedNotFatal() {
+        AppConfig.start(ConfigReader(infoDictionary: ["AppStage": "$(APP_STAGE)"]), check: .logFault)
+    }
+
+    @Test func everyScreenRenders() {
+        for seed in [LaunchOptions.Seed.sample, .empty] {
+            let environment = AppEnvironment.live(options: LaunchOptions(arguments: ["-starterSeed", seed.rawValue]))
+            for view in [
+                AnyView(RootView().environment(environment)),
+                AnyView(ItemsScreen(model: environment.items)),
+                AnyView(SettingsScreen(settings: environment.settings, about: environment.about, sendTestCrash: environment.sendTestCrash)),
+                AnyView(ItemDetailScreen(item: Item.samples[0])),
+                AnyView(ItemDetailScreen(item: Item(title: "No note"))),
+            ] {
+                let renderer = ImageRenderer(content: view.theme(.app).frame(width: 402, height: 874))
+                #expect(renderer.uiImage != nil)
+            }
+        }
+    }
+}

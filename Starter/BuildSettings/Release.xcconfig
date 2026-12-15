@@ -1,0 +1,5 @@
+// Release builds (archive, TestFlight, App Store) use the production stage. CI writes the secrets into
+// BuildSettings/CI.xcconfig, which outranks this file.
+#include "Environments/production.xcconfig"
+
+INFOPLIST_FILE = BuildSettings/Info.plist

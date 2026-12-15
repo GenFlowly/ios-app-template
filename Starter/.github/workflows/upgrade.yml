@@ -1,0 +1,29 @@
+name: Upgrades
+
+# Every Monday, a PR for each newer release of the template and the component library. UPGRADE_TOKEN is a GitHub App
+# or fine-grained token with contents, pull requests and workflows write access; why is in the template's upgrade.yml.
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  template:
+    uses: GenFlowly/ios-app-template/.github/workflows/upgrade.yml@TEMPLATE_REF
+    with:
+      what: template
+      runner: ${{ vars.IOS_RUNNER || 'xcode-27' }}
+    secrets:
+      token: ${{ secrets.UPGRADE_TOKEN }}
+
+  components:
+    uses: GenFlowly/ios-app-template/.github/workflows/upgrade.yml@TEMPLATE_REF
+    with:
+      what: components
+      runner: ${{ vars.IOS_RUNNER || 'xcode-27' }}
+    secrets:
+      token: ${{ secrets.UPGRADE_TOKEN }}
