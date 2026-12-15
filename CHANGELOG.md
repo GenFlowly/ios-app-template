@@ -7,6 +7,13 @@ or "None". The weekly upgrade PR copies them into its description.
 
 ### Added
 - The package with `ObservabilityKit`, `SentryAdapter` and `ConfigKit`, and the import check (`dependencies.json`).
+- `ObservabilityKit`: `AppObservability.start(reporter:ignoring:)`, `capture`, `captureMessage`, `measure` and
+  `startSpan`; the `ErrorReporter` and `TimingSpan` protocols; `OSLogReporter` (the default); `AppLog`.
+- `SentryAdapter`: `AppObservability.start(sentry:)` with `SentrySettings` (DSN, stage, the app's API hosts, trace
+  sample rate, minimum log level, release `bundleID@version+build`). Sends errors, crashes, app hangs (minus SDK 9's
+  idle-run-loop false positive), traces, logs and sessions; keeps query strings out and `sendDefaultPii` off.
+- `ConfigKit`: `ConfigKey<Value>` for String, URL, Bool, Int, their optionals and string enums; `ConfigReader`, which
+  tells a missing value from a placeholder; `checkAtLaunch`, which stops a Debug build and logs a fault in Release.
 
 ### Changed
 - Nothing yet.

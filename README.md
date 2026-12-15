@@ -18,12 +18,39 @@ library has its own version, pinned in the app's Xcode project and upgraded by i
 
 | Module | Holds | Depends on |
 | -- | -- | -- |
-| `ObservabilityKit` | The `ErrorReporter` seam, the OSLog reporter, the app logger, timing spans | nothing |
-| `SentryAdapter` | The Sentry reporter: errors, crashes, hangs, logs, traces, scrubbing | ObservabilityKit, sentry-cocoa |
-| `ConfigKit` | Typed xcconfig values read through Info.plist, checked at launch | nothing |
+| `ObservabilityKit` | `AppObservability` (installed once at launch), the `ErrorReporter` seam, the OSLog reporter, `AppLog`, timing spans | nothing |
+| `SentryAdapter` | The Sentry reporter: errors, crashes, hangs, logs, traces, sessions, query-string scrubbing | ObservabilityKit, sentry-cocoa |
+| `ConfigKit` | Typed config keys read through Info.plist, placeholder detection, the launch check | nothing |
 
 `dependencies.json` holds the same table for `scripts/check_dependencies.py`, which fails on any import a module's row
 doesn't allow.
+
+At launch an app checks its config, then starts observability. With no DSN there's no Sentry, and everything goes to
+OSLog.
+
+```swift
+enum Config {
+    static let stage = ConfigKey<String>("APP_STAGE")
+    static let apiBaseURL = ConfigKey<URL>("API_BASE_URL")
+    static let sentryDSN = ConfigKey<String?>("SENTRY_DSN")
+}
+
+let config = ConfigReader()
+config.checkAtLaunch([Config.stage, Config.apiBaseURL, Config.sentryDSN])   // Debug: stops, naming every bad key
+AppObservability.start(sentry: SentrySettings(
+    dsn: try? config.value(Config.sentryDSN),
+    environment: (try? config.value(Config.stage)) ?? "",
+    apiHosts: [try? config.value(Config.apiBaseURL)].compactMap { $0 }
+))
+
+let log = AppLog(category: "sync")
+log.info("Synced the inbox", attributes: ["count": "12"])            // OSLog, and Sentry logs when it's on
+AppObservability.capture(error, context: ["screen": "inbox"])
+let inbox = try await AppObservability.measure("inbox", operation: "load") { span in try await api.inbox() }
+```
+
+The release name is `bundleID@version+build` (`SentrySettings.releaseName(of:)`); the release lane uploads the dSYMs
+to the same name.
 
 ## Rules
 
