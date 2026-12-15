@@ -42,3 +42,6 @@ htmlcov/
 
 # Swift Package Manager
 .build/
+
+# The component library, linked here for local work and checked out here by CI
+.components
