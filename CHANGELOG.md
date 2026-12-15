@@ -6,6 +6,22 @@ or "None". The weekly upgrade PR copies them into its description.
 ## Unreleased
 
 ### Added
+- Nothing yet.
+
+### Changed
+- Nothing yet.
+
+### Fixed
+- Nothing yet.
+
+### Upgrade notes
+- None.
+
+## 1.0.0 (2026-12-15)
+
+The first release.
+
+### Added
 - The package with `ObservabilityKit`, `SentryAdapter` and `ConfigKit`, and the import check (`dependencies.json`).
 - `ObservabilityKit`: `AppObservability.start(reporter:ignoring:)`, `capture`, `captureMessage`, `measure` and
   `startSpan`; the `ErrorReporter` and `TimingSpan` protocols; `OSLogReporter` (the default); `AppLog`.
@@ -38,10 +54,10 @@ or "None". The weekly upgrade PR copies them into its description.
   opens those PRs. CI's upgrade test moves an app made at the last release to the PR.
 
 ### Changed
-- Nothing yet.
+- None: the first release.
 
 ### Fixed
-- Nothing yet.
+- None: the first release.
 
 ### Upgrade notes
-- None.
+- None: the first release.
