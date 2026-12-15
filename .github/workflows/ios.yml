@@ -65,11 +65,8 @@ jobs:
           xcodebuild -version
           fastlane --version | tail -1
 
-      - name: Tests, translations and AGENTS.md
+      - name: Tests, coverage, translations and AGENTS.md
         run: fastlane ios tests
-
-      - name: Coverage
-        run: python3 .template/scripts/coverage_gate.py build/tests/tests.xcresult --config coverage.json
 
       - name: Keep logs and test results
         if: failure()

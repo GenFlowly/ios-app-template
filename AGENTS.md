@@ -27,7 +27,7 @@ by version, so a change here reaches every app through an upgrade PR. Read READM
 python3 scripts/check_dependencies.py
 coverage run --branch --source=scripts --omit='scripts/tests/*' -m unittest discover -s scripts/tests -p 'test_*.py'
 coverage report --fail-under=85
-xcodebuild test -scheme IOSAppTemplate-Package -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+xcodebuild test -scheme IOSAppTemplate-Package -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
   -enableCodeCoverage YES -resultBundlePath build/package.xcresult
 python3 scripts/coverage_gate.py build/package.xcresult --config coverage.json
 python3 scripts/check_api.py                              # public API against the last release tag

@@ -47,7 +47,8 @@ class ContentChecksTest < Minitest::Test
   end
 
   def test_the_commands
-    translations, agents = K.commands("/t", "/c")
+    coverage, translations, agents = K.commands("/t", "/c", result_bundle: "/app/build/tests/tests.xcresult")
+    assert_equal ["python3", "/t/scripts/coverage_gate.py", "/app/build/tests/tests.xcresult", "--config", "coverage.json"], coverage
     assert_equal ["python3", "/t/scripts/localization.py", "check"], translations
     assert_equal ["python3", "/t/scripts/agents_check.py", "check", "--blocks", "/t/agents", "--blocks", "/c/agents", "AGENTS.md"], agents
   end

@@ -100,7 +100,7 @@ helpers live in `fastlane/actions/lib/`.
 git config core.hooksPath .githooks                       # gitleaks on every commit
 python3 scripts/check_dependencies.py                     # imports follow dependencies.json
 python3 -m unittest discover -s scripts/tests -p 'test_*.py'
-xcodebuild test -scheme IOSAppTemplate-Package -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+xcodebuild test -scheme IOSAppTemplate-Package -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
   -enableCodeCoverage YES -resultBundlePath build/package.xcresult
 python3 scripts/coverage_gate.py build/package.xcresult --config coverage.json
 python3 scripts/check_api.py                              # public API against the last release tag

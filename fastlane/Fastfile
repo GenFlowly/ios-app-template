@@ -27,7 +27,8 @@
 #
 # Lanes, run from the app's repository root:
 #   fastlane ios tests                       # unit and UI tests on a simulator, coverage, junit and a result bundle,
-#                                            # then the template's translation and AGENTS.md checks
+#                                            # then the coverage gate and the template's translation and AGENTS.md
+#                                            # checks
 #   fastlane ios tests device:"iPhone 17"    # on another simulator; stage:development writes CI.xcconfig first
 #   fastlane ios beta                        # signed build -> TestFlight, internal testers
 #   fastlane ios release                     # signed build -> TestFlight -> App Store version draft with the build
@@ -56,6 +57,10 @@ lane_helpers = Dir[File.join(File.expand_path(File.dirname(__FILE__)), "actions"
 UI.user_error!("The lane helpers aren't next to #{__FILE__} in actions/lib.") if lane_helpers.empty?
 lane_helpers.each { |helper| require helper }
 
+# 2.222.0 is the first fastlane that reads the result bundles of Xcode 16 and later (`xcresulttool --legacy`). An
+# older one fails only after the tests have run, so every lane stops here first.
+min_fastlane_version("2.222.0")
+
 default_platform(:ios)
 
 unless defined?(APP_SETTINGS)
@@ -78,7 +83,7 @@ KEYCHAIN = "fastlane_tmp_keychain".freeze
 DEFAULT_TEST_DEVICE = "iPhone 18 Pro".freeze
 
 platform :ios do
-  desc "Unit and UI tests on a simulator, with coverage, junit and a result bundle (build/tests/tests.xcresult), then the template's translation and AGENTS.md checks. device: simulator name (default IOS_TEST_DEVICE, then iPhone 18 Pro). stage: write CI.xcconfig for that stage first."
+  desc "Unit and UI tests on a simulator, with coverage, junit and a result bundle (build/tests/tests.xcresult), then the coverage gate (the app's coverage.json) and the template's translation and AGENTS.md checks. device: simulator name (default IOS_TEST_DEVICE, then iPhone 18 Pro). stage: write CI.xcconfig for that stage first."
   lane :tests do |options|
     result_bundle = File.join(OUTPUT_DIR, "tests", "tests.xcresult")
     FileUtils.rm_rf(result_bundle)
@@ -102,7 +107,7 @@ platform :ios do
     params[:only_testing] = LANES.test_targets unless LANES.test_targets.empty?
     params[:xcconfig] = write_ci_xcconfig(options[:stage], with_secrets: false) if options[:stage]
     run_tests(params)
-    run_content_checks
+    run_content_checks(result_bundle)
   end
 
   desc "Signed Release build, uploaded to TestFlight for internal testers. stage: the build's stage (default the app's release_stage)."
@@ -253,13 +258,13 @@ rescue ArgumentError => e
   UI.user_error!(e.message)
 end
 
-# The translation rules and the AGENTS.md blocks, checked with the scripts of the template and component library
-# versions the app pins. The test build has resolved both packages by now.
-def run_content_checks
+# The coverage gate, the translation rules and the AGENTS.md blocks, checked with the scripts of the template and
+# component library versions the app pins. The test build has resolved both packages by now.
+def run_content_checks(result_bundle)
   checks = TemplateLanes::ContentChecks
   template = checks.locate(checks::TEMPLATE, setting: :template_dir, explicit: LANES.template_dir, root: APP_ROOT, packages_dir: PACKAGES_DIR, marker: "scripts/localization.py")
   components = checks.locate(checks::COMPONENTS, setting: :components_dir, explicit: LANES.components_dir, root: APP_ROOT, packages_dir: PACKAGES_DIR, marker: "agents")
-  Dir.chdir(APP_ROOT) { checks.commands(template, components).each { |command| sh(*command) } }
+  Dir.chdir(APP_ROOT) { checks.commands(template, components, result_bundle: result_bundle).each { |command| sh(*command) } }
 rescue ArgumentError => e
   UI.user_error!(e.message)
 end
