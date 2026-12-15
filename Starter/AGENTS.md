@@ -136,7 +136,8 @@ The component library holds no colours, fonts or sizes. This app defines them, a
 - Every colour has light and dark values, unless the app locks its appearance in Info.plist.
 - After any colour change, run the unit tests: the theme check (`ThemeChecks.problems(for:)`) must be empty. When a
   pair falls below WCAG AA (4.5:1 for text, 3:1 for graphics), fix the colour, never the check.
-- Text styles follow Dynamic Type. A custom font is `.custom(name, size:, relativeTo:)` so it still scales.
+- Text styles follow Dynamic Type. A custom font is `.custom(name, size:, relativeTo:)` so it still scales. Never
+  caption 2: Apple's audit reports it as only partly following Dynamic Type, and the theme check refuses it.
 - Need a role the library doesn't have? Use an app-only colour. When a second app needs the same role, propose it
   for the library.
 <!-- ios-components:theme:end -->
@@ -179,7 +180,7 @@ This list is generated from the components' doc comments (`scripts/components_bl
 - `LoadingStateView`: What a screen shows while its content loads: a spinner and what's loading.
 - `StatusPill`: A small rounded status beside a title: "Connected", "Not set up", "Needs attention".
 - `Toast`: A short message that confirms something happened, optionally with one action such as Undo.
-- `ToastView`: How a toast looks: the message in the background colour on a text-coloured bar, an optional symbol before it and an optional action after it.
+- `ToastView`: How a toast looks: the message in the background colour on a text-coloured bar, an optional symbol before it and an optional action after it, or under it at accessibility text sizes.
 - `.toast(…)`: Shows `toast` at the bottom of this view, announces it to VoiceOver, and takes it away after its duration or once its action runs.
 
 ### GestureKit
