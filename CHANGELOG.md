@@ -21,6 +21,15 @@ or "None". The weekly upgrade PR copies them into its description.
   come from App Store Connect with `MARKETING_VERSION` as the floor, each upload is tagged `app-v<version>+<build>`
   with "What to test" from the commits since the previous tag, and a Release build stops before it starts when a
   required value is a placeholder or a DSN has no Sentry credentials. The helpers are tested with minitest at 85%.
+- The starter (`Starter/`) and `scripts/bootstrap.py`, which makes an app from it with the template and the
+  component library pinned; `scripts/xcodeproj.py` writes its Xcode project, scheme and test plan.
+- `scripts/localization.py check`: the nine languages from the translations block, comments, translated values,
+  placeholders, plural forms and never-translate terms.
+- `scripts/agents_check.py`: the template's and the library's AGENTS.md blocks (project, observability, config,
+  testing, translations, releases) are present and unedited, the app section is filled in, CLAUDE.md imports it.
+- The reusable workflow `.github/workflows/ios.yml` (tests, coverage, then `beta` or `release`, one upload at a time
+  per app), and `scripts/run_with_secrets.py`, which gives the upload step the app's inherited secrets.
+- `SentryReporter.sendTestCrash()`, for a Settings row that production builds never show.
 
 ### Changed
 - Nothing yet.

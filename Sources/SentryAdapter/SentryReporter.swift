@@ -79,6 +79,13 @@ public final class SentryReporter: ErrorReporter {
     public func startSpan(name: String, operation: String) -> any TimingSpan {
         SentryTimingSpan(SentrySDK.startTransaction(name: name, operation: operation))
     }
+
+    /// Crashes the app on purpose, so a build's crash reporting and symbolication can be checked in Sentry. For a
+    /// Settings row that production builds never show.
+    @MainActor
+    public static func sendTestCrash() {
+        SentrySDK.crash()
+    }
 }
 
 /// A `TimingSpan` over a Sentry transaction or child span. Sentry's spans lock their own state, so one can be
