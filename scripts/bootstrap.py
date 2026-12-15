@@ -103,13 +103,15 @@ def project_spec(starter: Path, output: Path, display_name: str, product: str, b
 def next_steps(display_name: str, bundle_id: str, output: Path) -> str:
     return f"""Made {display_name} in {output}.
 
-What a script can't do, in order:
+What a script can't do, in order (README.md lists where each value lives):
 1. App Store Connect: create the app (Apps > + > New App, iOS, bundle ID {bundle_id}). Apple's API can't.
 2. Add the app icon: {output}/{output.name}/Assets.xcassets/AppIcon.appiconset (1024 x 1024).
 3. Replace the placeholder palette in Assets.xcassets/Palette and fill in the app section of AGENTS.md.
 4. Sentry: create a project for the app, then set the repo secrets IOS_SENTRY_DSN, SENTRY_ORG, SENTRY_PROJECT and
    SENTRY_AUTH_TOKEN. Signing and App Store Connect keys come from the GenFlowly organisation secrets.
-5. Create the GitHub repo, push to development, and the first build goes to TestFlight.
+5. Set the repo secret UPGRADE_TOKEN (a GitHub App or fine-grained token with contents, pull requests and workflows
+   write access) for the weekly upgrade PRs.
+6. Create the GitHub repo, push to development, and the first build goes to TestFlight.
 """
 
 
