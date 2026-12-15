@@ -33,6 +33,8 @@ def fake_template(root: Path) -> Path:
         "Starter.xcodeproj/project.pbxproj": "old project",
         "Starter.xctestplan": "{}",
         "Starter/xcuserdata/me.plist": "personal",
+        "fastlane/Fastfile": 'APP_SETTINGS = { team_id: "FQ229A9NBM", scheme: "Starter" }\n',
+        ".github/workflows/testflight.yml": "uses: GenFlowly/ios-app-template/.github/workflows/ios.yml@TEMPLATE_REF\n",
     }
     for relative, text in files.items():
         path = starter / relative
@@ -91,6 +93,8 @@ class BootstrapTests(unittest.TestCase):
         self.assertIn('INFOPLIST_KEY_CFBundleDisplayName = "Hello World";', pbxproj)
         self.assertIn("DEVELOPMENT_TEAM = ABCDE12345;", pbxproj)
         self.assertNotIn("old project", pbxproj)
+        self.assertEqual(files["fastlane/Fastfile"], b'APP_SETTINGS = { team_id: "ABCDE12345", scheme: "HelloWorld" }\n')
+        self.assertEqual(files[".github/workflows/testflight.yml"], b"uses: GenFlowly/ios-app-template/.github/workflows/ios.yml@v1.4.0\n")
         self.assertIn("App Store Connect: create the app", out)
         self.assertIn("com.example.hello", out)
 

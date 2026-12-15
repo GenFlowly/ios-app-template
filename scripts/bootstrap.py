@@ -5,9 +5,10 @@
     scripts/bootstrap.py ... --output ../hello                       # somewhere other than ./HelloWorld
     scripts/bootstrap.py ... --local-template . --local-components .components   # CI: this checkout, not a release
 
-It copies Starter/ with every "Starter" name changed to the app's, writes the Xcode project with the template package and
-the component library pinned to exact versions (VERSION and COMPONENTS_VERSION), writes .template-version, and prints
-the steps a script can't do. A folder it already set up is left alone.
+It copies Starter/ with every "Starter" name changed to the app's, and the starter's team ID and TEMPLATE_REF changed to
+the app's team and the template's tag. It writes the Xcode project with the template package and the component library
+pinned to exact versions (VERSION and COMPONENTS_VERSION), writes .template-version, and prints the steps a script
+can't do. A folder it already set up is left alone.
 """
 from __future__ import annotations
 
@@ -25,6 +26,8 @@ import xcodeproj  # noqa: E402
 
 TEMPLATE_URL = "https://github.com/GenFlowly/ios-app-template.git"
 COMPONENTS_URL = "https://github.com/GenFlowly/ios-components.git"
+# The starter's workflows call the template's at this placeholder, which becomes the pinned tag.
+TEMPLATE_REF = "TEMPLATE_REF"
 SKIPPED = {"project.json", "Starter.xcodeproj", "Starter.xctestplan", "xcuserdata", ".DS_Store", "build"}
 TEXT_SUFFIXES = {".swift", ".xcstrings", ".xcconfig", ".plist", ".md", ".json", ".yml", ".yaml", ".rb", ".xcprivacy", ".entitlements", ".txt", ""}
 BUNDLE_ID = re.compile(r"^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z0-9-]+)+$")
@@ -57,7 +60,8 @@ def check_target(output: Path) -> None:
         raise BootstrapError(f"{output} isn't empty. Pick a new folder with --output. Nothing changed.")
 
 
-def copy_starter(starter: Path, output: Path, product: str, bundle_id: str) -> None:
+def copy_starter(starter: Path, output: Path, product: str, bundle_id: str, substitutions: dict[str, str]) -> None:
+    """Copies the starter renamed, and in its text files replaces each key of `substitutions` with its value."""
     for source in sorted(starter.rglob("*")):
         relative = source.relative_to(starter)
         if any(part in SKIPPED for part in relative.parts):
@@ -67,7 +71,10 @@ def copy_starter(starter: Path, output: Path, product: str, bundle_id: str) -> N
             target.mkdir(parents=True, exist_ok=True)
         elif source.suffix in TEXT_SUFFIXES or source.name in ("Fastfile", "Appfile"):
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(rename(source.read_text(encoding="utf-8"), product, bundle_id), encoding="utf-8")
+            text = rename(source.read_text(encoding="utf-8"), product, bundle_id)
+            for key, value in substitutions.items():
+                text = text.replace(key, value)
+            target.write_text(text, encoding="utf-8")
         else:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, target)
@@ -135,8 +142,10 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     template = f"path:{args.local_template.resolve()}" if args.local_template else template_version
     components = f"path:{args.local_components.resolve()}" if args.local_components else components_version
 
+    starter_team = json.loads((starter / "project.json").read_text(encoding="utf-8"))["team_id"]
+    substitutions = {starter_team: args.team_id, TEMPLATE_REF: f"v{template_version}"}
     output.mkdir(parents=True, exist_ok=True)
-    copy_starter(starter, output, product, args.bundle_id)
+    copy_starter(starter, output, product, args.bundle_id, substitutions)
     xcodeproj.generate(project_spec(starter, output, args.name, product, args.bundle_id, args.team_id, template, components))
     (output / ".template-version").write_text(template_version + "\n", encoding="utf-8")
     print(next_steps(args.name, args.bundle_id, output))
