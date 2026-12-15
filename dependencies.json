@@ -1,0 +1,17 @@
+{
+  "system": [
+    "Foundation",
+    "OSLog",
+    "os",
+    "Testing",
+    "XCTest"
+  ],
+  "modules": {
+    "ObservabilityKit": [],
+    "SentryAdapter": ["ObservabilityKit", "Sentry"],
+    "ConfigKit": [],
+    "ObservabilityKitTests": ["ObservabilityKit"],
+    "SentryAdapterTests": ["SentryAdapter", "ObservabilityKit", "Sentry"],
+    "ConfigKitTests": ["ConfigKit"]
+  }
+}
