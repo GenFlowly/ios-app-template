@@ -110,24 +110,69 @@ jobs:
 
   example-app:
     name: Example app
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}
+    timeout-minutes: 75
+    env:
+      DEVELOPER_DIR: ${{ vars.IOS_XCODE_PATH || '/Applications/Xcode_27.2.app' }}/Contents/Developer
+      IOS_TEST_DEVICE: ${{ vars.IOS_TEST_DEVICE || 'iPhone 18 Pro' }}
     steps:
       - uses: actions/checkout@v4
 
-      # The job bootstraps an Example app from Starter/ with the package pointed at this checkout, builds it, runs
-      # its unit and UI tests and gates the app target at 85%. It needs scripts/bootstrap.py, which isn't here yet.
-      # When it is, this step fails until those steps replace it.
-      - name: Bootstrap, build and test
+      # The component library at the version the starter pins, or main before its first release.
+      - name: Component library version
+        id: components
         run: |
-          if [ -f scripts/bootstrap.py ]; then
-            echo "::error::scripts/bootstrap.py exists, so this job must bootstrap, build and test the Example app. Replace this step with those steps."
+          tag="v$(cat COMPONENTS_VERSION)"
+          if git ls-remote --exit-code --tags https://github.com/GenFlowly/ios-components.git "refs/tags/$tag" >/dev/null; then
+            echo "ref=$tag" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::ios-components has no $tag yet; testing against main."
+            echo "ref=main" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          repository: GenFlowly/ios-components
+          ref: ${{ steps.components.outputs.ref }}
+          path: .components
+
+      # The build doesn't sign, so the team ID only has to have the right shape.
+      - name: Bootstrap the Example app from the starter
+        run: |
+          python3 scripts/bootstrap.py --name Example --bundle-id com.genflowly.example \
+            --team-id "${{ vars.APPLE_TEAM_ID || 'ABCDE12345' }}" --output build/Example \
+            --local-template . --local-components .components
+
+      - name: Nothing is still called Starter
+        run: |
+          if grep -rIl -i starter build/Example; then
+            echo "::error::The files above still say Starter."
             exit 1
           fi
-          note="No scripts/bootstrap.py yet, so there is no Example app to build. Skipped."
-          echo "::notice::$note"
-          echo "### Example app" >> "$GITHUB_STEP_SUMMARY"
-          echo "$note" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Translations, nine languages
+        run: python3 scripts/localization.py check --root build/Example
+
+      - name: AGENTS.md blocks
+        run: python3 scripts/agents_check.py check --blocks agents --blocks .components/agents --allow-prompts build/Example/AGENTS.md
+
+      - name: Unit and UI tests
+        run: |
+          xcodebuild test -project build/Example/Example.xcodeproj -scheme Example \
+            -destination "platform=iOS Simulator,name=$IOS_TEST_DEVICE" \
+            -enableCodeCoverage YES -resultBundlePath build/example.xcresult CODE_SIGNING_ALLOWED=NO
+
+      - name: Coverage, 85%
+        run: python3 scripts/coverage_gate.py build/example.xcresult --config build/Example/coverage.json
+
+      - name: Keep test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: example-app
+          path: build/example.xcresult
+          if-no-files-found: ignore
 
   upgrade:
     name: Upgrade test
