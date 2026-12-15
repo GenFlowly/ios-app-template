@@ -6,7 +6,9 @@ final class StarterUITests: AuditedUITestCase {
     private var seed = "sample"
     private let suite = "uitest-\(UUID().uuidString)"
 
-    override var baseLaunchArguments: [String] { ["-starterSeed", seed, "-starterDefaults", suite, "-starterReset"] }
+    override var baseLaunchArguments: [String] {
+        ["-starterSeed", seed, "-starterDefaults", suite, "-starterReset", "-starterNow", "2026-03-01T09:00:00Z"]
+    }
 
     private func tab(_ index: Int) -> XCUIElement { app.tabBars.buttons.element(boundBy: index) }
 

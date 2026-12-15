@@ -7,9 +7,11 @@ import Observation
 final class ItemsViewModel {
     private(set) var items: [Item]
     private let store: ItemStore
+    private let now: @Sendable () -> Date
 
-    init(store: ItemStore) {
+    init(store: ItemStore, now: @escaping @Sendable () -> Date = Date.init) {
         self.store = store
+        self.now = now
         items = store.load()
     }
 
@@ -17,7 +19,7 @@ final class ItemsViewModel {
 
     @discardableResult
     func add(title: String) -> Item {
-        let item = Item(title: title)
+        let item = Item(title: title, added: now())
         items.append(item)
         store.save(items)
         return item

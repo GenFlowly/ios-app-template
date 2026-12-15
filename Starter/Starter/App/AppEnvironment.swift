@@ -26,9 +26,15 @@ final class AppEnvironment {
         if options.resetSettings, let suite = options.defaultsSuite {
             defaults.removePersistentDomain(forName: suite)
         }
-        let store = InMemoryItemStore(items: options.seed == .sample ? Item.samples : [])
+        let clock: @Sendable () -> Date
+        if let fixed = options.now {
+            clock = { fixed }
+        } else {
+            clock = { Date() }
+        }
+        let store = InMemoryItemStore(items: options.seed == .sample ? Item.samples(now: clock()) : [])
         return AppEnvironment(
-            items: ItemsViewModel(store: store),
+            items: ItemsViewModel(store: store, now: clock),
             settings: AppSettings(defaults: defaults),
             about: AboutInfo(infoDictionary: bundle.infoDictionary ?? [:])
         )

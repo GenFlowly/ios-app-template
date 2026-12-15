@@ -15,14 +15,17 @@ struct AppTests {
     }
 
     @Test func launchOptionsReadSeedDefaultsAndReset() {
-        let options = LaunchOptions(arguments: ["Starter", "-starterSeed", "empty", "-starterDefaults", "suite", "-starterReset"])
+        let options = LaunchOptions(arguments: ["Starter", "-starterSeed", "empty", "-starterDefaults", "suite", "-starterReset", "-starterNow", "2026-03-01T09:00:00Z"])
         #expect(options.seed == .empty)
         #expect(options.defaultsSuite == "suite")
         #expect(options.resetSettings)
+        #expect(options.now == Date(timeIntervalSince1970: 1_772_355_600))
         let plain = LaunchOptions(arguments: ["Starter", "-starterSeed", "lots", "-starterDefaults"])
         #expect(plain.seed == .sample)
         #expect(plain.defaultsSuite == nil)
         #expect(!plain.resetSettings)
+        #expect(plain.now == nil)
+        #expect(LaunchOptions(arguments: ["-starterNow", "yesterday"]).now == nil)
     }
 
     @Test func theLiveEnvironmentFollowsTheLaunchOptions() {
@@ -31,8 +34,9 @@ struct AppTests {
         let empty = AppEnvironment.live(options: LaunchOptions(arguments: ["-starterSeed", "empty", "-starterDefaults", suite, "-starterReset"]))
         #expect(empty.items.isEmpty)
         #expect(empty.settings.appearance == .system)
-        let seeded = AppEnvironment.live(options: LaunchOptions(arguments: []))
-        #expect(seeded.items.items == Item.samples)
+        let seeded = AppEnvironment.live(options: LaunchOptions(arguments: ["-starterNow", "2026-03-01T09:00:00Z"]))
+        #expect(seeded.items.items == Item.samples(now: Date(timeIntervalSince1970: 1_772_355_600)))
+        #expect(seeded.items.add(title: "Fixed").added == Date(timeIntervalSince1970: 1_772_355_600))
         #expect(seeded.about.stage == .local)
     }
 
@@ -61,8 +65,8 @@ struct AppTests {
                 AnyView(RootView().environment(environment)),
                 AnyView(ItemsScreen(model: environment.items)),
                 AnyView(SettingsScreen(settings: environment.settings, about: environment.about, sendTestCrash: environment.sendTestCrash)),
-                AnyView(ItemDetailScreen(item: Item.samples[0])),
-                AnyView(ItemDetailScreen(item: Item(title: "No note"))),
+                AnyView(ItemDetailScreen(item: Item.samples(now: .now)[0])),
+                AnyView(ItemDetailScreen(item: Item(title: "No note", added: .now))),
             ] {
                 let renderer = ImageRenderer(content: view.theme(.app).frame(width: 402, height: 874))
                 #expect(renderer.uiImage != nil)

@@ -99,6 +99,10 @@ struct ItemDetailScreen: View {
                         .foregroundStyle(theme.colors.textSecondary)
                         .accessibilityIdentifier("user.detail.note")
                 }
+                Text("Added \(item.added, format: .dateTime.day().month(.wide).year())", comment: "[items.detail] When the item was added. %@ is the date, written the way the person's language writes dates.")
+                    .themeFont(.caption)
+                    .foregroundStyle(theme.colors.textSecondary)
+                    .accessibilityIdentifier("detail.added")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(theme.spacing.l)
