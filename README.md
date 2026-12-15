@@ -71,14 +71,26 @@ to the same name.
 Each module, the scripts, the lane helpers and the Example app must each reach 85%. Only test code and `#Preview`
 blocks are excluded; anything else needs a line here saying why.
 
+`coverage.json` names the targets `scripts/coverage_gate.py` gates and the threshold. The gate reads
+`xcrun xccov view --report --json`, fails a target under the threshold or missing from the report, and lists the
+least-covered files of a failing target in the job summary. A target with no executable lines is n/a. Test targets
+are never gated, and the `#Preview` macro's expansions come off their file. With Xcode 27.2 the compiler gives macro
+expansions no coverage at all, so a `#Preview` block already costs nothing there.
+
 ## Working on the template
 
 ```sh
 git config core.hooksPath .githooks                       # gitleaks on every commit
 python3 scripts/check_dependencies.py                     # imports follow dependencies.json
 python3 -m unittest discover -s scripts/tests -p 'test_*.py'
-xcodebuild test -scheme IOSAppTemplate-Package -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
+xcodebuild test -scheme IOSAppTemplate-Package -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+  -enableCodeCoverage YES -resultBundlePath build/package.xcresult
+python3 scripts/coverage_gate.py build/package.xcresult --config coverage.json
+python3 scripts/check_api.py                              # public API against the last release tag
 ```
+
+CI runs these on every PR, plus the scripts' own coverage (85%) and gitleaks. The API check fails on a break unless
+the PR has the `major` label; before the first release there is no tag and it passes with a notice.
 
 Releases: semver tags, and a CHANGELOG entry with upgrade notes. Major: a public API break or a step every app must
 take. Minor: something new. Patch: a fix.

@@ -14,6 +14,9 @@ or "None". The weekly upgrade PR copies them into its description.
   idle-run-loop false positive), traces, logs and sessions; keeps query strings out and `sendDefaultPii` off.
 - `ConfigKit`: `ConfigKey<Value>` for String, URL, Bool, Int, their optionals and string enums; `ConfigReader`, which
   tells a missing value from a placeholder; `checkAtLaunch`, which stops a Debug build and logs a fault in Release.
+- CI: `scripts/coverage_gate.py` gates each target in `coverage.json` at 85% of lines, `scripts/check_api.py`
+  checks the public API against the last release tag (a break needs the `major` label), and the scripts' own tests
+  run under `coverage` at 85%.
 
 ### Changed
 - Nothing yet.

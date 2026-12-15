@@ -4,6 +4,9 @@ name: CI
 # runner, and never for a PR from a fork: a public repo's fork could otherwise run code on that machine.
 on:
   pull_request:
+    # Adding or removing the `major` label must rerun the API check. Every job reruns with it, so a skipped
+    # job can never stand in for a required one.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   push:
     branches: [main]
   workflow_dispatch:
@@ -18,6 +21,7 @@ permissions:
 env:
   GITLEAKS_VERSION: 8.30.1
   GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+  COVERAGE_VERSION: 7.6.10
 
 jobs:
   scripts:
@@ -26,8 +30,22 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install coverage
+        run: pip install "coverage==$COVERAGE_VERSION"
+
       - name: Unit tests
-        run: python3 -m unittest discover -s scripts/tests -p 'test_*.py'
+        run: coverage run --branch --source=scripts --omit='scripts/tests/*' -m unittest discover -s scripts/tests -p 'test_*.py'
+
+      - name: Coverage, 85%
+        run: |
+          coverage report --show-missing
+          coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
+          coverage report --fail-under=85 > /dev/null
 
   package:
     name: Package tests
@@ -60,6 +78,9 @@ jobs:
             -clonedSourcePackagesDirPath build/SourcePackages \
             -resultBundlePath build/package.xcresult
 
+      - name: Coverage, 85% per module
+        run: python3 scripts/coverage_gate.py build/package.xcresult --config coverage.json
+
       - name: Keep test results
         if: failure()
         uses: actions/upload-artifact@v4
@@ -67,6 +88,67 @@ jobs:
           name: package-tests
           path: build/package.xcresult
           if-no-files-found: ignore
+
+  api:
+    name: API check
+    # On PRs only: once a PR with the `major` label is merged, main differs from the last tag until the release.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: ${{ vars.IOS_XCODE_PATH || '/Applications/Xcode_27.2.app' }}/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The release tags, to compare against the last one.
+          fetch-depth: 0
+
+      - name: Public API against the last release
+        env:
+          MAJOR_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'major') }}
+        run: python3 scripts/check_api.py
+
+  example-app:
+    name: Example app
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      # The job bootstraps an Example app from Starter/ with the package pointed at this checkout, builds it, runs
+      # its unit and UI tests and gates the app target at 85%. It needs scripts/bootstrap.py, which isn't here yet.
+      # When it is, this step fails until those steps replace it.
+      - name: Bootstrap, build and test
+        run: |
+          if [ -f scripts/bootstrap.py ]; then
+            echo "::error::scripts/bootstrap.py exists, so this job must bootstrap, build and test the Example app. Replace this step with those steps."
+            exit 1
+          fi
+          note="No scripts/bootstrap.py yet, so there is no Example app to build. Skipped."
+          echo "::notice::$note"
+          echo "### Example app" >> "$GITHUB_STEP_SUMMARY"
+          echo "$note" >> "$GITHUB_STEP_SUMMARY"
+
+  upgrade:
+    name: Upgrade test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      # The job bootstraps an Example app at the last release tag, upgrades it to this checkout with
+      # scripts/upgrade_template.py, then builds and tests it. Before the first release there is nothing to upgrade
+      # from. When the script is here, this step fails until those steps replace it.
+      - name: Upgrade from the last release
+        run: |
+          if [ -f scripts/upgrade_template.py ]; then
+            echo "::error::scripts/upgrade_template.py exists, so this job must upgrade an Example app from the last release. Replace this step with those steps."
+            exit 1
+          fi
+          note="No scripts/upgrade_template.py yet, so there is no upgrade to test. Skipped."
+          echo "::notice::$note"
+          echo "### Upgrade test" >> "$GITHUB_STEP_SUMMARY"
+          echo "$note" >> "$GITHUB_STEP_SUMMARY"
 
   secrets:
     name: Secret scan

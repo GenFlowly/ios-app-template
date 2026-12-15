@@ -1,0 +1,4 @@
+{
+  "threshold": 85,
+  "targets": ["ObservabilityKit", "SentryAdapter", "ConfigKit"]
+}
