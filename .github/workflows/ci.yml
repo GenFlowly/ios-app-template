@@ -193,24 +193,58 @@ jobs:
 
   upgrade:
     name: Upgrade test
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}
+    timeout-minutes: 75
+    env:
+      DEVELOPER_DIR: ${{ vars.IOS_XCODE_PATH || '/Applications/Xcode_27.2.app' }}/Contents/Developer
+      IOS_TEST_DEVICE: ${{ vars.IOS_TEST_DEVICE || 'iPhone 18 Pro' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      # The job bootstraps an Example app at the last release tag, upgrades it to this checkout with
-      # scripts/upgrade_template.py, then builds and tests it. Before the first release there is nothing to upgrade
-      # from. When the script is here, this step fails until those steps replace it.
-      - name: Upgrade from the last release
+      # An app made at the last release, moved to this checkout by upgrade_template.py, must still build and pass.
+      - name: Last release
+        id: last
         run: |
-          if [ -f scripts/upgrade_template.py ]; then
-            echo "::error::scripts/upgrade_template.py exists, so this job must upgrade an Example app from the last release. Replace this step with those steps."
-            exit 1
+          tag=$(git tag --list 'v*' --sort=-v:refname | head -1)
+          if [ -z "$tag" ]; then
+            note="No release tag yet, so there is no app to upgrade. Skipped."
+            echo "::notice::$note"
+            echo "### Upgrade test" >> "$GITHUB_STEP_SUMMARY"
+            echo "$note" >> "$GITHUB_STEP_SUMMARY"
           fi
-          note="No scripts/upgrade_template.py yet, so there is no upgrade to test. Skipped."
-          echo "::notice::$note"
-          echo "### Upgrade test" >> "$GITHUB_STEP_SUMMARY"
-          echo "$note" >> "$GITHUB_STEP_SUMMARY"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Component library
+        if: steps.last.outputs.tag != ''
+        run: git clone --quiet --depth 1 https://github.com/GenFlowly/ios-components.git .components
+
+      - name: Bootstrap at the last release, then upgrade to this checkout
+        if: steps.last.outputs.tag != ''
+        run: |
+          git worktree add --quiet build/last-release "${{ steps.last.outputs.tag }}"
+          python3 build/last-release/scripts/bootstrap.py --name Example --bundle-id com.genflowly.example \
+            --team-id "${{ vars.APPLE_TEAM_ID || 'ABCDE12345' }}" --output build/Upgraded \
+            --local-components .components
+          python3 scripts/upgrade_template.py template "$(cat VERSION)" --app build/Upgraded --source . --source-as-package
+          python3 scripts/agents_check.py check --blocks agents --blocks .components/agents --allow-prompts build/Upgraded/AGENTS.md
+
+      - name: Build and test the upgraded app
+        if: steps.last.outputs.tag != ''
+        run: |
+          xcodebuild test -project build/Upgraded/Example.xcodeproj -scheme Example \
+            -destination "platform=iOS Simulator,name=$IOS_TEST_DEVICE" \
+            -resultBundlePath build/upgraded.xcresult CODE_SIGNING_ALLOWED=NO
+
+      - name: Keep test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: upgrade-test
+          path: build/upgraded.xcresult
+          if-no-files-found: ignore
 
   secrets:
     name: Secret scan

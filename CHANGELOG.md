@@ -30,6 +30,9 @@ or "None". The weekly upgrade PR copies them into its description.
 - The reusable workflow `.github/workflows/ios.yml` (tests, coverage, then `beta` or `release`, one upload at a time
   per app), and `scripts/run_with_secrets.py`, which gives the upload step the app's inherited secrets.
 - `SentryReporter.sendTestCrash()`, for a Settings row that production builds never show.
+- `scripts/upgrade_template.py`, which moves an app to a newer template or component library release (pins,
+  workflow refs, that owner's AGENTS.md blocks, the notes for the PR), and the weekly `upgrade.yml` workflow that
+  opens those PRs. CI's upgrade test moves an app made at the last release to the PR.
 
 ### Changed
 - Nothing yet.

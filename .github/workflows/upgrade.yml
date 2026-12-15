@@ -1,0 +1,103 @@
+name: Upgrade
+
+# The weekly upgrade every app runs, once for the template and once for the component library, so a failing
+# component update never holds up a template fix. When the repo has a newer release than the app pins, it moves the
+# app with scripts/upgrade_template.py and opens a PR to `base` with the release notes as its description. No newer
+# release, or a PR already open for it, means no PR.
+#
+# The token: a PR opened with the workflow's own GITHUB_TOKEN starts no CI, and that token can't push a change to a
+# workflow file, which a template upgrade makes. So the app passes `token`, from a GitHub App or a fine-grained token
+# with contents, pull requests and workflows write access.
+on:
+  workflow_call:
+    inputs:
+      what:
+        description: template or components
+        type: string
+        required: true
+      base:
+        description: the branch the PR goes to
+        type: string
+        default: development
+      runner:
+        type: string
+        default: xcode-27
+      xcode-path:
+        type: string
+        default: /Applications/Xcode_27.2.app
+    secrets:
+      token:
+        required: true
+
+jobs:
+  upgrade:
+    name: ${{ inputs.what == 'template' && 'Template' || 'Component library' }}
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: ${{ inputs.xcode-path }}/Contents/Developer
+      REPO: ${{ inputs.what == 'template' && 'ios-app-template' || 'ios-components' }}
+      GH_TOKEN: ${{ secrets.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.base }}
+          token: ${{ secrets.token }}
+
+      - name: Newest release
+        id: newest
+        run: |
+          newest=$(git ls-remote --tags --refs "https://github.com/GenFlowly/$REPO.git" 'v*' \
+            | sed 's#.*refs/tags/v##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)
+          branch="upgrade/${{ inputs.what }}-v$newest"
+          if [ -z "$newest" ]; then
+            echo "::notice::$REPO has no release yet."
+          elif git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "::notice::$branch already exists; its PR is open or was closed on purpose."
+            newest=""
+          fi
+          echo "version=$newest" >> "$GITHUB_OUTPUT"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "pinned=$(tr -d '[:space:]' < .template-version | sed 's/^v//')" >> "$GITHUB_OUTPUT"
+
+      # The new release's own checkout is the source; the script comes from the template at the version doing the
+      # upgrade: the new one for a template upgrade, the pinned one for a library upgrade.
+      - uses: actions/checkout@v4
+        if: steps.newest.outputs.version != ''
+        with:
+          repository: GenFlowly/${{ env.REPO }}
+          ref: v${{ steps.newest.outputs.version }}
+          path: .upgrade/source
+
+      - uses: actions/checkout@v4
+        if: steps.newest.outputs.version != '' && inputs.what == 'components'
+        with:
+          repository: GenFlowly/ios-app-template
+          ref: v${{ steps.newest.outputs.pinned }}
+          path: .upgrade/template
+
+      - name: Upgrade
+        id: upgrade
+        if: steps.newest.outputs.version != ''
+        run: |
+          scripts=.upgrade/source/scripts
+          [ "${{ inputs.what }}" = components ] && scripts=.upgrade/template/scripts
+          python3 "$scripts/upgrade_template.py" "${{ inputs.what }}" "${{ steps.newest.outputs.version }}" \
+            --app . --source .upgrade/source --resolve --notes "$RUNNER_TEMP/notes.md"
+          if [ -z "$(git status --porcelain -- . ':!.upgrade')" ]; then
+            echo "::notice::Already on $REPO ${{ steps.newest.outputs.version }}."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open the PR
+        if: steps.upgrade.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "${{ steps.newest.outputs.branch }}"
+          git add -A -- . ':!.upgrade'
+          git commit -m "chore: $REPO v${{ steps.newest.outputs.version }}"
+          git push origin "HEAD:${{ steps.newest.outputs.branch }}"
+          gh pr create --base "${{ inputs.base }}" --head "${{ steps.newest.outputs.branch }}" \
+            --title "Upgrade $REPO to v${{ steps.newest.outputs.version }}" --body-file "$RUNNER_TEMP/notes.md"
