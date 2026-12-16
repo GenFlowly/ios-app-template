@@ -17,6 +17,22 @@ or "None". The weekly upgrade PR copies them into its description.
 ### Upgrade notes
 - None.
 
+## 1.0.1 (2026-12-15)
+
+### Added
+- None.
+
+### Changed
+- New apps pin ios-components 1.0.1.
+
+### Fixed
+- The Example app's audit walk failed on Xcode 27.2 in Japanese: the audit read the language list's
+  "日本語（iPhoneの設定）" as "may be clipped at larger Dynamic Type sizes", though it wraps with nothing cut.
+  ios-components 1.0.1's UITestKit sets that reading aside.
+
+### Upgrade notes
+- None. The weekly component library PR moves an app to ios-components 1.0.1.
+
 ## 1.0.0 (2026-12-15)
 
 The first release.
