@@ -10,12 +10,10 @@
 		20230E375A5F8F17655BF2D4 /* ObservabilityKit in Frameworks */ = {isa = PBXBuildFile; productRef = 8D873FBCAF78D21B70668E5B /* ObservabilityKit */; };
 		6214AC7C7E960126E8C3DC77 /* SentryAdapter in Frameworks */ = {isa = PBXBuildFile; productRef = 82E59F1AEAE343DEE32DD157 /* SentryAdapter */; };
 		5534195B4C0BB494D07E7E56 /* ConfigKit in Frameworks */ = {isa = PBXBuildFile; productRef = 8FB4D9465B5002654D444544 /* ConfigKit */; };
-		60397864A2AB2A2B08185565 /* ConfigKit in Frameworks */ = {isa = PBXBuildFile; productRef = A22DE688DA057FCEBC3D9909 /* ConfigKit */; };
 		DEAC6A6CD9D267E60FF37145 /* DesignKit in Frameworks */ = {isa = PBXBuildFile; productRef = 20B1AC75B28B6FB06C807E91 /* DesignKit */; };
 		0FC439D8034BB5E3DFE8F5CB /* ComponentKit in Frameworks */ = {isa = PBXBuildFile; productRef = 96F1E1CA9549349D6FB11ACF /* ComponentKit */; };
 		A03A3437439A7F90846C54B1 /* GestureKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0D07766C422B36ACA5CCCE3B /* GestureKit */; };
 		633C01C4E30E576F78280E39 /* LocalizationKit in Frameworks */ = {isa = PBXBuildFile; productRef = 2AF81CADF4932249720C37BC /* LocalizationKit */; };
-		24642058394C5AFC5EF30D87 /* DesignKit in Frameworks */ = {isa = PBXBuildFile; productRef = 973AC040378DBC7F2E6F628D /* DesignKit */; };
 		EC8ACAFB3F5128ADF0C9A551 /* TestKit in Frameworks */ = {isa = PBXBuildFile; productRef = F842DFF780E9B5BB2749A3E8 /* TestKit */; };
 		A388033CF66D30B91B60C81E /* UITestKit in Frameworks */ = {isa = PBXBuildFile; productRef = D106B200795F992BED6DAD99 /* UITestKit */; };
 /* End PBXBuildFile section */
@@ -82,8 +80,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				60397864A2AB2A2B08185565 /* ConfigKit in Frameworks */,
-				24642058394C5AFC5EF30D87 /* DesignKit in Frameworks */,
 				EC8ACAFB3F5128ADF0C9A551 /* TestKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -179,8 +175,6 @@
 			);
 			name = StarterTests;
 			packageProductDependencies = (
-				A22DE688DA057FCEBC3D9909 /* ConfigKit */,
-				973AC040378DBC7F2E6F628D /* DesignKit */,
 				F842DFF780E9B5BB2749A3E8 /* TestKit */,
 			);
 			productName = StarterTests;
@@ -573,11 +567,6 @@
 			package = DD04D15CB3CC4A0AAEBE5181;
 			productName = ConfigKit;
 		};
-		A22DE688DA057FCEBC3D9909 /* ConfigKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = DD04D15CB3CC4A0AAEBE5181;
-			productName = ConfigKit;
-		};
 		20B1AC75B28B6FB06C807E91 /* DesignKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = EDFF17799CDAF4D293E5B4EF;
@@ -597,11 +586,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = EDFF17799CDAF4D293E5B4EF;
 			productName = LocalizationKit;
-		};
-		973AC040378DBC7F2E6F628D /* DesignKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = EDFF17799CDAF4D293E5B4EF;
-			productName = DesignKit;
 		};
 		F842DFF780E9B5BB2749A3E8 /* TestKit */ = {
 			isa = XCSwiftPackageProductDependency;

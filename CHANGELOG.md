@@ -12,10 +12,14 @@ or "None". The weekly upgrade PR copies them into its description.
 - Nothing yet.
 
 ### Fixed
-- Nothing yet.
+- A theme a unit test sets reaches the app's views. `StarterTests` linked `DesignKit`, which the app links too, and
+  each ended up with its own copy, so `.theme(.app)` in a test drew the app's screens in the missing theme's magenta
+  (`everyScreenRenders` only checks that an image comes back). `StarterTests` now links only `TestKit` and reaches
+  the app's packages, `ConfigKit` included, through the app. The testing block in AGENTS.md says so.
 
 ### Upgrade notes
-- None.
+- In Xcode, remove `DesignKit` and `ConfigKit` from the `<App>Tests` target's Frameworks and Libraries, leaving
+  `TestKit`. Until then a theme your unit tests set doesn't reach the app's views.
 
 ## 1.0.1 (2026-12-15)
 

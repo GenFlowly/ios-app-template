@@ -13,10 +13,10 @@
     "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.productivity"
   },
   "packages": [
-    {"name": "IOSAppTemplate", "path": "..", "products": {"Starter": ["ObservabilityKit", "SentryAdapter", "ConfigKit"], "StarterTests": ["ConfigKit"]}},
+    {"name": "IOSAppTemplate", "path": "..", "products": {"Starter": ["ObservabilityKit", "SentryAdapter", "ConfigKit"]}},
     {"name": "IOSComponents", "path": "../.components", "products": {
       "Starter": ["DesignKit", "ComponentKit", "GestureKit", "LocalizationKit"],
-      "StarterTests": ["DesignKit", "TestKit"],
+      "StarterTests": ["TestKit"],
       "StarterUITests": ["UITestKit"]
     }}
   ]
