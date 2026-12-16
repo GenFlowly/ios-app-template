@@ -16,6 +16,9 @@ or "None". The weekly upgrade PR copies them into its description.
   each ended up with its own copy, so `.theme(.app)` in a test drew the app's screens in the missing theme's magenta
   (`everyScreenRenders` only checks that an image comes back). `StarterTests` now links only `TestKit` and reaches
   the app's packages, `ConfigKit` included, through the app. The testing block in AGENTS.md says so.
+- CI's upgrade test passes when the checkout's agent rules changed after the last release. The app it upgrades
+  builds against the checkout, so `upgrade_template.py --source-as-package` now also gives it the checkout's
+  AGENTS.md blocks, even when VERSION is unchanged and nothing else moves.
 
 ### Upgrade notes
 - In Xcode, remove `DesignKit` and `ConfigKit` from the `<App>Tests` target's Frameworks and Libraries, leaving

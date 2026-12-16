@@ -197,6 +197,7 @@ class SourceAsPackageTests(unittest.TestCase):
         self.assertIn('relativePath = "../source";', pbxproj)
         self.assertNotIn(up.KINDS["template"].url, pbxproj)
         self.assertIn(up.KINDS["components"].url, pbxproj)
+        self.assertEqual(fixture.read("AGENTS.md"), APP_SECTION + NEW_TRANSLATIONS + "\n\n" + OLD_THEME + "\n")
 
     def test_a_project_without_the_package_is_named(self):
         fixture = Fixture("1.0.1")

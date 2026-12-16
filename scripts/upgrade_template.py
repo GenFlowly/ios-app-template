@@ -166,12 +166,17 @@ def upgrade(kind: Kind, target_text: str, app: Path, source: Path) -> tuple[bool
         (app / ".template-version").write_text(text(target) + "\n", encoding="utf-8")
         for workflow in sorted((app / ".github" / "workflows").glob("*.y*ml")):
             workflow.write_text(set_workflow_refs(workflow.read_text(encoding="utf-8"), text(target)), encoding="utf-8")
+    sync_agents(kind, app, source)
+    changelog = (source / "CHANGELOG.md").read_text(encoding="utf-8") if (source / "CHANGELOG.md").exists() else ""
+    return True, notes(kind, current, target, changelog)
+
+
+def sync_agents(kind: Kind, app: Path, source: Path) -> None:
+    """Rewrites the app's AGENTS.md blocks that this repo owns with the ones in the source checkout."""
     agents = app / "AGENTS.md"
     if agents.exists() and (source / "agents").is_dir():
         blocks = {key: block for key, block in agents_check.blocks_in([source / "agents"]).items() if key.startswith(kind.owner + ":")}
         agents.write_text(agents_check.sync(agents.read_text(encoding="utf-8"), blocks), encoding="utf-8")
-    changelog = (source / "CHANGELOG.md").read_text(encoding="utf-8") if (source / "CHANGELOG.md").exists() else ""
-    return True, notes(kind, current, target, changelog)
 
 
 def resolve(app: Path, run=subprocess.run) -> None:
@@ -195,6 +200,8 @@ def main(argv: list[str] | None = None, run=subprocess.run) -> int:
     try:
         changed, message = upgrade(KINDS[args.kind], args.version, app, source)
         if args.source_as_package:
+            # The app builds against the checkout, which may be ahead of its VERSION, so it takes the checkout's rules too.
+            sync_agents(KINDS[args.kind], app, source)
             pbxproj = project_file(app)
             pbxproj.write_text(use_local_package(pbxproj.read_text(encoding="utf-8"), KINDS[args.kind].url,
                                                  os.path.relpath(source, app)), encoding="utf-8")
